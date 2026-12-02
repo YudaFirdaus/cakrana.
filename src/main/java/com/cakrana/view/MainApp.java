@@ -44,6 +44,7 @@ public class MainApp extends Application {
 
         switch (namaHalaman) {
             case "Beranda" -> kanvasUtama.setCenter(new BerandaView());
+            case "Kebiasaan" -> kanvasUtama.setCenter(new KebiasaanView());
             default -> kanvasUtama.setCenter(buatHalamanSementara(namaHalaman));
         }
     }
