@@ -98,3 +98,386 @@
     -fx-background-color: transparent;
     -fx-background: transparent;
 }
+
+/* Pil label frekuensi pada tabel kebiasaan */
+.badge-frekuensi {
+    -fx-background-color: #DCFCE7;
+    -fx-text-fill: #15803D;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 12;
+    -fx-padding: 4 12;
+}
+
+/* Teks capaian pekan seperti 2/3 */
+.teks-pekan-aktif {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E293B;
+}
+
+/* Kotak centang hijau ala Cakrana */
+.check-box {
+    -fx-text-fill: #1E293B;
+    -fx-font-size: 13px;
+}
+
+.check-box .box {
+    -fx-background-color: #F0FDF4;
+    -fx-border-color: #BBF7D0;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-cursor: hand;
+}
+
+.check-box:selected .box {
+    -fx-background-color: #17AF5C;
+    -fx-border-color: #17AF5C;
+}
+
+.check-box:selected .mark {
+    -fx-background-color: white;
+}
+
+/* Garis utama kurva harian */
+.kurva-garis {
+    -fx-stroke: #17AF5C;
+    -fx-stroke-width: 3;
+    -fx-stroke-line-cap: round;
+    -fx-fill: transparent;
+}
+
+/* Arsiran lembut di bawah garis kurva */
+.kurva-arsiran {
+    -fx-fill: rgba(23, 175, 92, 0.22);
+    -fx-stroke: transparent;
+}
+
+/* Titik penanda jika baru ada 1 hari data */
+.kurva-titik {
+    -fx-fill: #17AF5C;
+}
+
+/* ProgressBar target mingguan */
+.progress-target {
+    -fx-pref-height: 10;
+    -fx-min-height: 10;
+    -fx-max-height: 10;
+}
+
+.progress-target > .track {
+    -fx-background-color: #DCFCE7;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+}
+
+.progress-target > .bar {
+    -fx-background-color: #17AF5C;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+}
+
+/* Tiga kondisi kotak riwayat 6 pekan terakhir */
+.kotak-pekan-terpenuhi {
+    -fx-background-color: #17AF5C;
+    -fx-background-radius: 5;
+}
+
+.kotak-pekan-gagal {
+    -fx-background-color: #DCFCE7;
+    -fx-background-radius: 5;
+}
+
+.kotak-pekan-berjalan {
+    -fx-background-color: white;
+    -fx-border-color: #CBD5E1;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+}
+
+/* Lencana Streak di bagian bawah kartu */
+.badge-streak {
+    -fx-background-color: #F0FDF4;
+    -fx-border-color: #BBF7D0;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 8 12;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E293B;
+}
+
+/* Input teks dan spinner pada form modal */
+.input-form {
+    -fx-background-color: white;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 8 12;
+    -fx-font-size: 14px;
+    -fx-text-fill: #1E293B;
+}
+
+.input-form:focused {
+    -fx-border-color: #17AF5C;
+}
+
+.combo-box.input-form {
+    -fx-padding: 3 4;
+}
+
+.combo-box.input-form .list-cell {
+    -fx-text-fill: #1E293B;
+    -fx-padding: 4 4 4 8;
+}
+
+/* Pil pilihan frekuensi dan pilihan hari (Sen - Min) */
+.pil-opsi {
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #334155;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 7 12;
+    -fx-cursor: hand;
+}
+
+.pil-opsi:selected {
+    -fx-background-color: #17AF5C;
+    -fx-text-fill: white;
+}
+
+/* Tombol aksi di dalam form */
+.tombol-utama {
+    -fx-background-color: #17AF5C;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 9 18;
+    -fx-cursor: hand;
+}
+
+.tombol-sekunder {
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #334155;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 9 16;
+    -fx-cursor: hand;
+}
+
+.tombol-bahaya {
+    -fx-background-color: #FEF2F2;
+    -fx-text-fill: #DC2626;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 9 16;
+    -fx-cursor: hand;
+}
+
+/* Tombol aksi kecil di baris daftar (Ubah / Hapus) */
+.tombol-baris-sekunder {
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #334155;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 7;
+    -fx-padding: 4 10;
+    -fx-cursor: hand;
+}
+
+.tombol-baris-sekunder:hover {
+    -fx-background-color: #E2E8F0;
+}
+
+.tombol-baris-hapus {
+    -fx-background-color: #FEF2F2;
+    -fx-text-fill: #DC2626;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 7;
+    -fx-padding: 4 10;
+    -fx-cursor: hand;
+}
+
+.tombol-baris-hapus:hover {
+    -fx-background-color: #FEE2E2;
+}
+
+/* Tab pemilih mode (Tugas/Jadwal dan Mendatang/Arsip) */
+.tab-agenda {
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #334155;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 6 14;
+    -fx-cursor: hand;
+}
+
+.tab-agenda:selected {
+    -fx-background-color: #17AF5C;
+    -fx-text-fill: white;
+}
+
+/* Sel tanggal pada kalender bulanan */
+.sel-kalender {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 4;
+    -fx-cursor: hand;
+}
+
+.sel-kalender:hover {
+    -fx-background-color: #F1F5F9;
+}
+
+.sel-kalender-aktif {
+    -fx-background-color: #17AF5C;
+    -fx-background-radius: 8;
+    -fx-padding: 4;
+    -fx-cursor: hand;
+}
+
+/* Lencana merah Terlambat pada daftar tugas */
+.badge-terlambat {
+    -fx-background-color: #FEE2E2;
+    -fx-text-fill: #DC2626;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 2 8;
+}
+
+/* Tombol hijau kecil di dalam kartu Saldo */
+.tombol-kecil-hijau {
+    -fx-background-color: #17AF5C;
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 14;
+    -fx-padding: 5 12;
+    -fx-cursor: hand;
+}
+
+.tombol-kecil-hijau:hover {
+    -fx-background-color: #13944D;
+}
+
+/* Kartu masing-masing item wishlist */
+.kartu-wishlist {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 16;
+}
+
+/* Lencana persentase capaian wishlist */
+.badge-persen {
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #334155;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 4 10;
+}
+
+/* Tombol tambah wishlist bergaris putus-putus */
+.tombol-tambah-dashed {
+    -fx-background-color: #F8FAFC;
+    -fx-text-fill: #475569;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-border-color: #CBD5E1;
+    -fx-border-style: dashed;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 10 16;
+    -fx-cursor: hand;
+}
+
+.tombol-tambah-dashed:hover {
+    -fx-background-color: #F1F5F9;
+}
+
+/* Kolom username terkunci pada halaman Profil */
+.input-readonly {
+    -fx-background-color: #F0FDF4;
+    -fx-border-color: #CBD5E1;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 9 12;
+    -fx-font-size: 13px;
+    -fx-text-fill: #475569;
+}
+
+/* Jalur sakelar (toggle switch) pada halaman Pengaturan */
+.sakelar-track {
+    -fx-background-color: #CBD5E1;
+    -fx-background-radius: 20;
+    -fx-padding: 2;
+    -fx-cursor: hand;
+}
+
+.sakelar-track-aktif {
+    -fx-background-color: #17AF5C;
+    -fx-background-radius: 20;
+    -fx-padding: 2;
+    -fx-cursor: hand;
+}
+
+/* Latar gradien cadangan untuk halaman Splash, Login, dan Daftar */
+.latar-auth {
+    -fx-background-color: linear-gradient(to bottom, #143D38, #226B5C, #17AF5C);
+}
+
+/* Kartu formulir semi-transparan pada Login dan Daftar */
+.kartu-kaca-auth {
+    -fx-background-color: rgba(255, 255, 255, 0.93);
+    -fx-background-radius: 18;
+    -fx-padding: 24;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 20, 0, 0, 8);
+}
+
+.input-auth {
+    -fx-background-color: white;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-padding: 9 12;
+    -fx-font-size: 13px;
+    -fx-text-fill: #1E293B;
+}
+
+.input-auth:focused {
+    -fx-border-color: #17AF5C;
+}
+
+.tombol-gelap-auth {
+    -fx-background-color: #0E2625;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10;
+    -fx-padding: 10 16;
+    -fx-cursor: hand;
+}
+
+.tombol-gelap-auth:hover {
+    -fx-background-color: #183D3B;
+}
+
+.link-auth {
+    -fx-text-fill: #15803D;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-border-color: transparent;
+}

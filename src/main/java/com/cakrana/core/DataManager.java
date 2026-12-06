@@ -1,19 +1,12 @@
 package com.cakrana.core;
 
-import com.cakrana.model.Aktivitas;
-import com.cakrana.model.ItemAgenda;
-import com.cakrana.model.Jadwal;
-import com.cakrana.model.Kebiasaan;
-import com.cakrana.model.PengaturanPengingat;
-import com.cakrana.model.Pengingat;
-import com.cakrana.model.Tabungan;
-import com.cakrana.model.Tugas;
+import com.cakrana.model.*;
+import com.cakrana.repository.*;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Pola SINGLETON + subjek OBSERVER: satu-satunya penyimpan data di memori. Pemilik: Anggota 2. */
 public class DataManager {
     private static DataManager instance;
 
@@ -28,6 +21,7 @@ public class DataManager {
     private final List<Jadwal> daftarJadwal = new ArrayList<>();
     private final List<Pengingat> daftarPengingat = new ArrayList<>();
     private String usernameAktif;
+    private FolderPengguna folderAktif;
 
     private DataManager() { }
 
@@ -58,7 +52,6 @@ public class DataManager {
 
     public PengaturanPengingat getPengaturanPengingat() { return pengaturanPengingat; }
 
-    // Disesuaikan ke String ID (dan tetap menyediakan versi int agar pemanggil lama tidak error)
     public Aktivitas cari(String id) {
         if (id == null) return null;
         for (Aktivitas a : aktivitas) {
@@ -106,7 +99,6 @@ public class DataManager {
         hapus(String.valueOf(id));
     }
 
-    /** Dipakai setelah membaca dari file (Repository). */
     public void muatAktivitas(List<Aktivitas> data) {
         aktivitas.clear();
         daftarKebiasaan.clear();
@@ -127,12 +119,46 @@ public class DataManager {
         beritahu();
     }
 
-    /** Memberi tahu semua tampilan bahwa data berubah. */
     public void beritahu() {
         for (Pengamat p : new ArrayList<>(pengamat)) p.diperbarui();
     }
 
-    // --- Manajemen Sesi Pengguna (Bagian 4.5) ---
+    // --- Manajemen Penyimpanan & Sesi Pengguna ---
+
+    public void muatUntuk(FolderPengguna folder) {
+        if (folder == null) return;
+        this.folderAktif = folder;
+        folder.buat();
+
+        List<Kebiasaan> kebiasaan = PenyimpananKebiasaan.muat(folder);
+        List<Aktivitas> agenda = new CsvRepository<>(folder.fileAgenda(), new KonverterAgenda()).muatSemua();
+        List<Tugas> tugas = new ArrayList<>();
+        List<Jadwal> jadwal = new ArrayList<>();
+        for (Aktivitas a : agenda) {
+            if (a instanceof Tugas t) tugas.add(t);
+            else if (a instanceof Jadwal j) jadwal.add(j);
+        }
+
+        List<Pengingat> pengingat = new CsvRepository<>(folder.filePengingat(), new KonverterPengingat()).muatSemua();
+        PengingatService.getInstance().muat(pengingat);
+
+        String user = folder.getFolder().getFileName().toString();
+        muatDataPengguna(user, kebiasaan, tugas, jadwal, pengingat);
+    }
+
+    public void simpan() {
+        if (folderAktif == null) return;
+        folderAktif.buat();
+
+        PenyimpananKebiasaan.simpan(folderAktif, daftarKebiasaan);
+
+        List<Aktivitas> semuaAgenda = new ArrayList<>();
+        semuaAgenda.addAll(daftarTugas);
+        semuaAgenda.addAll(daftarJadwal);
+        new CsvRepository<>(folderAktif.fileAgenda(), new KonverterAgenda()).simpanSemua(semuaAgenda);
+
+        new CsvRepository<>(folderAktif.filePengingat(), new KonverterPengingat()).simpanSemua(daftarPengingat);
+    }
 
     public void muatDataPengguna(String username, List<Kebiasaan> kebiasaan,
                                  List<Tugas> tugas, List<Jadwal> jadwal) {
@@ -167,19 +193,24 @@ public class DataManager {
         beritahu();
     }
 
-    // Dipanggil saat pengguna keluar akun (logout)
     public void kosongkan() {
         this.usernameAktif = null;
+        this.folderAktif = null;
         this.aktivitas.clear();
         this.daftarKebiasaan.clear();
         this.daftarTugas.clear();
         this.daftarJadwal.clear();
         this.daftarPengingat.clear();
+        PengingatService.getInstance().muat(List.of());
         beritahu();
     }
 
     public String getUsernameAktif() {
         return usernameAktif;
+    }
+
+    public FolderPengguna getFolderAktif() {
+        return folderAktif;
     }
 
     // --- Akses Data Kebiasaan ---
@@ -192,6 +223,7 @@ public class DataManager {
         if (kebiasaan != null) {
             daftarKebiasaan.add(kebiasaan);
             aktivitas.add(kebiasaan);
+            simpan();
             beritahu();
         }
     }
@@ -199,6 +231,7 @@ public class DataManager {
     public void hapusKebiasaan(Kebiasaan kebiasaan) {
         if (daftarKebiasaan.remove(kebiasaan)) {
             aktivitas.remove(kebiasaan);
+            simpan();
             beritahu();
         }
     }
@@ -224,6 +257,7 @@ public class DataManager {
         if (tugas != null) {
             daftarTugas.add(tugas);
             aktivitas.add(tugas);
+            simpan();
             beritahu();
         }
     }
@@ -231,6 +265,7 @@ public class DataManager {
     public void hapusTugas(Tugas tugas) {
         if (daftarTugas.remove(tugas)) {
             aktivitas.remove(tugas);
+            simpan();
             beritahu();
         }
     }
@@ -239,6 +274,7 @@ public class DataManager {
         if (jadwal != null) {
             daftarJadwal.add(jadwal);
             aktivitas.add(jadwal);
+            simpan();
             beritahu();
         }
     }
@@ -246,6 +282,7 @@ public class DataManager {
     public void hapusJadwal(Jadwal jadwal) {
         if (daftarJadwal.remove(jadwal)) {
             aktivitas.remove(jadwal);
+            simpan();
             beritahu();
         }
     }
@@ -259,18 +296,21 @@ public class DataManager {
     public void tambahPengingat(Pengingat pengingat) {
         if (pengingat != null) {
             daftarPengingat.add(pengingat);
+            simpan();
             beritahu();
         }
     }
 
     public void hapusPengingat(Pengingat pengingat) {
         if (daftarPengingat.remove(pengingat)) {
+            simpan();
             beritahu();
         }
     }
 
     public void hapusPengingatByAktivitas(String aktivitasId) {
         if (daftarPengingat.removeIf(p -> p.getAktivitasId().equals(aktivitasId))) {
+            simpan();
             beritahu();
         }
     }

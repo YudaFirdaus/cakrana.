@@ -1,26 +1,41 @@
 package com.cakrana.model;
 
-import java.time.LocalTime;
+import com.cakrana.exception.DataTidakValidException;
 
-/** Pilihan pengingat milik pengguna. Nanti dilebur ke kelas Pengaturan. Pemilik: Anggota 3. */
+import java.time.LocalTime;
+import java.util.List;
+
+/** Pilihan pengguna tentang pengingat (bagian 4.4): aktif, bunyi, jam pagi bawaan, pola bawaan tugas baru. */
 public class PengaturanPengingat {
+
+    public static final String TANPA = "TANPA";
+    public static final String SEKALI = "SEKALI";
+    public static final String BEBERAPA = "BEBERAPA";
+    public static final String SETIAP_HARI = "SETIAP_HARI";
+    public static final List<String> POLA_TUGAS = List.of(TANPA, SEKALI, BEBERAPA, SETIAP_HARI);
+
     private boolean aktif = true;
     private boolean bunyi = true;
-    private int menitSebelumTugas = 60;
-    private Pengulangan pengulanganKebiasaan = Pengulangan.HARIAN;
-    private LocalTime jamKebiasaan = LocalTime.of(7, 0);
+    private LocalTime jamPagiBawaan = LocalTime.of(7, 0);
+    private String polaBawaanTugas = TANPA;
 
     public boolean isAktif() { return aktif; }
-    public void setAktif(boolean aktif) { this.aktif = aktif; }
     public boolean isBunyi() { return bunyi; }
+    public LocalTime getJamPagiBawaan() { return jamPagiBawaan; }
+    public String getPolaBawaanTugas() { return polaBawaanTugas; }
+
+    public void setAktif(boolean aktif) { this.aktif = aktif; }
     public void setBunyi(boolean bunyi) { this.bunyi = bunyi; }
-    public int getMenitSebelumTugas() { return menitSebelumTugas; }
-    public void setMenitSebelumTugas(int menit) {
-        if (menit < 0) throw new IllegalArgumentException("Menit tidak boleh negatif");
-        this.menitSebelumTugas = menit;
+
+    public void setJamPagiBawaan(LocalTime jam) {
+        if (jam == null) throw new DataTidakValidException("Jam pagi bawaan wajib diisi.");
+        this.jamPagiBawaan = jam;
     }
-    public Pengulangan getPengulanganKebiasaan() { return pengulanganKebiasaan; }
-    public void setPengulanganKebiasaan(Pengulangan p) { this.pengulanganKebiasaan = p; }
-    public LocalTime getJamKebiasaan() { return jamKebiasaan; }
-    public void setJamKebiasaan(LocalTime jam) { this.jamKebiasaan = jam; }
+
+    public void setPolaBawaanTugas(String pola) {
+        if (pola == null || !POLA_TUGAS.contains(pola)) {
+            throw new DataTidakValidException("Pola pengingat tidak dikenal: " + pola + ". Pilihan: " + POLA_TUGAS);
+        }
+        this.polaBawaanTugas = pola;
+    }
 }

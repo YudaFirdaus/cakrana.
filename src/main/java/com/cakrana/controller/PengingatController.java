@@ -2,46 +2,53 @@ package com.cakrana.controller;
 
 import com.cakrana.core.DataManager;
 import com.cakrana.core.PengingatService;
-import com.cakrana.model.Kebiasaan;
-import com.cakrana.model.PengaturanPengingat;
-import com.cakrana.model.Pengingat;
-import com.cakrana.model.Pengulangan;
-import com.cakrana.model.Tugas;
+import com.cakrana.model.*;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-/** Membuat pengingat dari Tugas dan Kebiasaan sesuai pilihan pengguna. Pemilik: Anggota 2. */
 public class PengingatController {
     private final DataManager data = DataManager.getInstance();
     private final PengingatService service = PengingatService.getInstance();
 
-    /** Pengingat sekali, 'menitSebelum' menit sebelum deadline tugas. Null bila deadline sudah lewat. */
+    public Pengingat untukTugas(Tugas tugas, AturanPengingat aturan) {
+        if (tugas == null) {
+            throw new IllegalArgumentException("Tugas tidak boleh kosong.");
+        }
+        AturanPengingat pola = (aturan != null) ? aturan : new TanpaPengingat();
+        Pengingat p = new Pengingat(tugas.getId(), "TUGAS", pola, LocalDateTime.now());
+        data.tambahPengingat(p);
+        service.tambah(p);
+        return p;
+    }
+
     public Pengingat untukTugas(Tugas tugas, int menitSebelum) {
-        LocalDateTime deadline = LocalDateTime.of(tugas.getDeadline(), tugas.getJam());
-        if (deadline.isBefore(LocalDateTime.now())) return null;
-        Pengingat p = new Pengingat(data.idBaru(), tugas.getId(), tugas.getNama(),
-                deadline.minusMinutes(menitSebelum), Pengulangan.SEKALI);
+        return untukTugas(tugas, new PengingatSekali(menitSebelum, PengingatSekali.Satuan.MENIT));
+    }
+
+    public Pengingat untukJadwal(Jadwal jadwal, AturanPengingat aturan) {
+        if (jadwal == null) {
+            throw new IllegalArgumentException("Jadwal tidak boleh kosong.");
+        }
+        AturanPengingat pola = (aturan != null) ? aturan : new TanpaPengingat();
+        Pengingat p = new Pengingat(jadwal.getId(), "JADWAL", pola, LocalDateTime.now());
+        data.tambahPengingat(p);
         service.tambah(p);
         return p;
     }
 
-    public Pengingat untukTugas(Tugas tugas) {
-        return untukTugas(tugas, data.getPengaturanPengingat().getMenitSebelumTugas());
-    }
-
-    /** Pengingat berulang pada jam tertentu; mulai dari kemunculan jam itu berikutnya. */
-    public Pengingat untukKebiasaan(Kebiasaan kebiasaan, LocalTime jam, Pengulangan pengulangan) {
-        LocalDateTime awal = LocalDate.now().atTime(jam);
-        if (awal.isBefore(LocalDateTime.now())) awal = awal.plusDays(1);
-        Pengingat p = new Pengingat(data.idBaru(), kebiasaan.getId(), kebiasaan.getNama(), awal, pengulangan);
+    public Pengingat untukKebiasaan(Kebiasaan kebiasaan, LocalTime jam) {
+        if (kebiasaan == null || jam == null) {
+            throw new IllegalArgumentException("Kebiasaan dan jam pengingat tidak boleh kosong.");
+        }
+        Pengingat p = new Pengingat(kebiasaan.getId(), jam, LocalDateTime.now());
+        data.tambahPengingat(p);
         service.tambah(p);
         return p;
     }
 
-    public Pengingat untukKebiasaan(Kebiasaan kebiasaan) {
-        PengaturanPengingat set = data.getPengaturanPengingat();
-        return untukKebiasaan(kebiasaan, set.getJamKebiasaan(), set.getPengulanganKebiasaan());
+    public void hapusUntukAktivitas(String aktivitasId) {
+        data.hapusPengingatByAktivitas(aktivitasId);
+        service.hapusUntuk(aktivitasId);
     }
 }
