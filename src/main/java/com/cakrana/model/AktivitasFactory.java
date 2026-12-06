@@ -3,16 +3,31 @@ package com.cakrana.model;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-/** Pola FACTORY: satu pintu untuk membuat Kebiasaan atau Tugas. Pemilik: Anggota 2. */
 public final class AktivitasFactory {
-    private AktivitasFactory() { }
 
-    public static Aktivitas buat(String jenis, int id, String nama,
-                                 LocalDate deadline, LocalTime jam, String keterangan) {
-        switch (jenis.toLowerCase()) {
-            case "kebiasaan": return new Kebiasaan(id, nama);
-            case "tugas":     return new Tugas(id, nama, deadline, jam, keterangan);
-            default: throw new IllegalArgumentException("Jenis tidak dikenal: " + jenis);
-        }
+    // Mencegah instansiasi karena semua method pembuat objek bersifat static
+    private AktivitasFactory() {
+    }
+
+    public static Kebiasaan buatKebiasaan(String nama, Frekuensi frekuensiAwal, LocalDate tanggalMulai) {
+        return new Kebiasaan(nama, frekuensiAwal, tanggalMulai);
+    }
+
+    public static Tugas buatTugas(String nama, LocalDate tanggal, LocalTime jam, String keterangan) {
+        return new Tugas(nama, tanggal, jam, keterangan);
+    }
+
+    public static Jadwal buatJadwalSeharian(String nama, LocalDate tanggal, String keterangan, boolean tahunan) {
+        return new Jadwal(nama, tanggal, true, null, keterangan, tahunan);
+    }
+
+    public static Jadwal buatJadwalDenganJam(String nama, LocalDate tanggal, LocalTime jam,
+                                             String keterangan, boolean tahunan) {
+        return new Jadwal(nama, tanggal, false, jam, keterangan, tahunan);
+    }
+
+    public static Jadwal buatJadwal(String nama, LocalDate tanggal, boolean seharian,
+                                    LocalTime jam, String keterangan, boolean tahunan) {
+        return new Jadwal(nama, tanggal, seharian, jam, keterangan, tahunan);
     }
 }
