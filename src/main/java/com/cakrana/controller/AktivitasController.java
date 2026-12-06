@@ -6,14 +6,21 @@ import com.cakrana.model.Aktivitas;
 import com.cakrana.model.AktivitasFactory;
 import com.cakrana.model.Kebiasaan;
 import com.cakrana.model.Tugas;
+import com.cakrana.model.Frekuensi;
+import com.cakrana.model.ItemAgenda;
+import com.cakrana.model.Jadwal;
+
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 /** Controller untuk Kebiasaan dan Tugas. Dipanggil oleh View. Pemilik: Anggota 2. */
 public class AktivitasController {
     private final DataManager data = DataManager.getInstance();
     private final PengingatController pengingat = new PengingatController();
+    private final KebiasaanController kebiasaanController = new KebiasaanController();
+    private final AgendaController agendaController = new AgendaController();
 
     public void tambahKebiasaan(String nama) {
         cekNama(nama);
@@ -55,5 +62,56 @@ public class AktivitasController {
 
     private void cekNama(String nama) {
         if (nama == null || nama.isBlank()) throw new IllegalArgumentException("Nama wajib diisi");
+    }
+
+    // --- Akses ke Controller Spesifik (Rancangan Final A2) ---
+
+    public KebiasaanController getKebiasaanController() {
+        return kebiasaanController;
+    }
+
+    public AgendaController getAgendaController() {
+        return agendaController;
+    }
+
+    // --- Delegasi Aksi Kebiasaan ---
+
+    public Kebiasaan tambahKebiasaan(String nama, Frekuensi frekuensi, LocalDate tanggalMulai) {
+        return kebiasaanController.tambahKebiasaan(nama, frekuensi, tanggalMulai);
+    }
+
+    public void toggleCentangKebiasaan(Kebiasaan kebiasaan, LocalDate tanggal, LocalDate hariIni) {
+        kebiasaanController.toggleCentang(kebiasaan, tanggal, hariIni);
+    }
+
+    public void hapusKebiasaan(Kebiasaan kebiasaan) {
+        kebiasaanController.hapusPermanen(kebiasaan);
+    }
+
+    public List<Kebiasaan> getDaftarKebiasaan() {
+        return kebiasaanController.getDaftarKebiasaanAktif();
+    }
+
+    // --- Delegasi Aksi Agenda (Tugas & Jadwal) ---
+
+    public Tugas tambahTugas(String nama, LocalDate tanggal, LocalTime jam, String keterangan) {
+        return agendaController.tambahTugas(nama, tanggal, jam, keterangan);
+    }
+
+    public void setTugasSelesai(Tugas tugas, boolean selesai) {
+        agendaController.setTugasSelesai(tugas, selesai);
+    }
+
+    public void hapusTugas(Tugas tugas) {
+        agendaController.hapusTugas(tugas);
+    }
+
+    public List<ItemAgenda> getDaftarAgendaMendatang(LocalDate acuan) {
+        return agendaController.getDaftarMendatang(acuan);
+    }
+
+    public Jadwal tambahJadwal(String nama, LocalDate tanggal, boolean seharian,
+                               LocalTime jam, String keterangan, boolean tahunan) {
+        return agendaController.tambahJadwal(nama, tanggal, seharian, jam, keterangan, tahunan);
     }
 }
