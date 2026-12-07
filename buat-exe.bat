@@ -1,9 +1,22 @@
 @echo off
 REM ===============================================================
 REM  Membungkus Cakrana menjadi folder aplikasi berisi Cakrana.exe
-REM  Langkah sebelumnya: di IntelliJ, Maven > Lifecycle > clean lalu package
 REM ===============================================================
 set JAR=cakrana-1.0-SNAPSHOT.jar
+
+where mvn >nul 2>nul
+if %errorlevel%==0 (
+    echo Mengompilasi ulang proyek dengan Maven...
+    call mvn clean package -DskipTests
+    if errorlevel 1 (
+        echo.
+        echo Maven package gagal. Periksa pesan error di atas.
+        goto selesai
+    )
+) else (
+    echo [Info] Perintah mvn tidak ada di PATH Windows.
+    echo Pastikan sudah menjalankan Maven ^> Lifecycle ^> clean lalu package di IntelliJ.
+)
 
 if not exist target\%JAR% (
     echo File target\%JAR% belum ada. Jalankan Maven package dulu.
@@ -21,13 +34,11 @@ mkdir target\exe
 copy target\libs\*.jar target\input\ >nul
 copy target\%JAR% target\input\ >nul
 
-REM --win-console menampilkan jendela hitam berisi pesan error saat dicoba.
-REM Hapus opsi itu bila aplikasi sudah berjalan baik.
-jpackage --type app-image --name Cakrana --input target\input --main-jar %JAR% --main-class com.cakrana.Launcher --dest target\exe --win-console
+jpackage --type app-image --name Cakrana --input target\input --main-jar %JAR% --main-class com.cakrana.view.Launcher --dest target\exe
 
 if errorlevel 1 (
     echo.
-    echo jpackage gagal. Salin pesan error di atas dan kirim ke Claude.
+    echo jpackage gagal. Periksa pesan error di atas.
     goto selesai
 )
 echo.
