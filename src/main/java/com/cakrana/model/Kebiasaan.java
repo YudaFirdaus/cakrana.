@@ -93,6 +93,9 @@ public class Kebiasaan extends Aktivitas {
             return false; // Hari depan terkunci
         }
         Frekuensi frekuensi = getFrekuensiPada(tanggal);
+        if (frekuensi == null) {
+            frekuensi = getFrekuensiAktif(hariIni);
+        }
         return frekuensi != null && frekuensi.bolehDicentangPada(tanggal);
     }
 

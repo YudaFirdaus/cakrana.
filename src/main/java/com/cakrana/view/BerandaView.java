@@ -7,6 +7,7 @@ import com.cakrana.core.DataManager;
 import com.cakrana.core.Pengamat;
 import com.cakrana.core.Rupiah;
 import com.cakrana.core.Sesi;
+import com.cakrana.model.Frekuensi;
 import com.cakrana.model.ItemAgenda;
 import com.cakrana.model.Jadwal;
 import com.cakrana.model.Kebiasaan;
@@ -14,26 +15,32 @@ import com.cakrana.model.Tugas;
 import com.cakrana.repository.FolderPengguna;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.*;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.List;
+import java.util.Locale;
 
 public class BerandaView extends ScrollPane implements Pengamat {
 
     private static final Locale LOKAL_ID = Locale.forLanguageTag("id-ID");
-    private static final DateTimeFormatter FORMAT_HARI_INI = DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", LOKAL_ID);
-    private static final DateTimeFormatter FORMAT_AGENDA = DateTimeFormatter.ofPattern("EEE, dd MMM", LOKAL_ID);
-    private static final DateTimeFormatter FORMAT_JAM = DateTimeFormatter.ofPattern("HH.mm");
-    private static final String[] NAMA_HARI_PENDEK = {"Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"};
+    private static final DateTimeFormatter FORMAT_TANGGAL_HEADER =
+            DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", LOKAL_ID);
+    private static final DateTimeFormatter FORMAT_HARI_SINGKAT =
+            DateTimeFormatter.ofPattern("EEE", LOKAL_ID);
+    private static final DateTimeFormatter FORMAT_AGENDA =
+            DateTimeFormatter.ofPattern("EEE, dd MMM", LOKAL_ID);
+    private static final DateTimeFormatter FORMAT_JAM =
+            DateTimeFormatter.ofPattern("HH.mm");
 
     private final KebiasaanController kebiasaanController;
     private final AgendaController agendaController;
@@ -43,80 +50,98 @@ public class BerandaView extends ScrollPane implements Pengamat {
     private final Label lblNilaiStreak;
     private final Label lblNilaiAgenda;
     private final Label lblNilaiSaldo;
-    private final Pane kanvasKurva;
-    private final VBox wadahAgendaMendatang;
+    private final VBox wadahGrafikMingguan;
+    private final VBox daftarAgendaBox;
 
     public BerandaView() {
         pastikanDataDimuat();
-        this.kebiasaanController = new KebiasaanController(); // penghubung logika kebiasaan & statistik 7 hari
-        this.agendaController = new AgendaController(); // penghubung logika agenda
+        this.kebiasaanController = new KebiasaanController();
+        this.agendaController = new AgendaController();
         DataManager.getInstance().daftarkan(this);
 
         getStyleClass().add("scroll-transparan");
         setFitToWidth(true);
 
-        VBox areaTengah = new VBox(18);
+        VBox areaTengah = new VBox(20);
         areaTengah.setPadding(new Insets(24));
 
-        // --- Header halaman sesuai rancangan ---
-        VBox headerHalaman = new VBox(2);
+        // --- Baris Header: "Beranda" di kiri, Tanggal Lengkap di ujung kanan ---
+        HBox barisHeader = new HBox(12);
+        barisHeader.setAlignment(Pos.CENTER_LEFT);
+
         Label judulHalaman = new Label("Beranda");
         judulHalaman.getStyleClass().add("judul-halaman");
 
-        lblTanggalHeader = new Label();
-        lblTanggalHeader.setStyle("-fx-font-size: 14px; -fx-text-fill: rgba(255, 255, 255, 0.92);");
-        headerHalaman.getChildren().addAll(judulHalaman, lblTanggalHeader);
+        Region pendorongHeader = new Region();
+        HBox.setHgrow(pendorongHeader, Priority.ALWAYS);
 
-        // --- 4 Kartu Ringkasan Atas (Kebiasaan, Streak, Agenda, Saldo) ---
-        HBox barisRingkasan = new HBox(14);
+        lblTanggalHeader = new Label();
+        lblTanggalHeader.setStyle(
+                "-fx-font-size: 14px;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-text-fill: #334155;"
+                        + "-fx-background-color: #FFFFFF;"
+                        + "-fx-border-color: #E2E8F0;"
+                        + "-fx-border-width: 1;"
+                        + "-fx-border-radius: 10;"
+                        + "-fx-background-radius: 10;"
+                        + "-fx-padding: 7 14;"
+        );
+
+        barisHeader.getChildren().addAll(judulHalaman, pendorongHeader, lblTanggalHeader);
+
+        // --- 4 Kartu Ringkasan ---
+        HBox barisRingkasan = new HBox(16);
 
         lblNilaiKebiasaan = new Label("0/0");
         lblNilaiKebiasaan.getStyleClass().add("nilai-ringkasan");
-        VBox kartuKebiasaan = buatKartuStat("Kebiasaan", lblNilaiKebiasaan);
+        VBox kartuKebiasaan = buatKartuRingkasan("Kebiasaan", lblNilaiKebiasaan);
 
         lblNilaiStreak = new Label("0 hari");
         lblNilaiStreak.getStyleClass().add("nilai-ringkasan");
-        VBox kartuStreak = buatKartuStat("Streak", lblNilaiStreak);
+        VBox kartuStreak = buatKartuRingkasan("Streak", lblNilaiStreak);
 
         lblNilaiAgenda = new Label("0");
         lblNilaiAgenda.getStyleClass().add("nilai-ringkasan");
-        VBox kartuAgenda = buatKartuStat("Agenda", lblNilaiAgenda);
+        VBox kartuAgenda = buatKartuRingkasan("Agenda", lblNilaiAgenda);
 
         lblNilaiSaldo = new Label("Rp 0");
         lblNilaiSaldo.getStyleClass().add("nilai-ringkasan");
-        VBox kartuSaldo = buatKartuStat("Saldo", lblNilaiSaldo);
+        VBox kartuSaldo = buatKartuRingkasan("Saldo", lblNilaiSaldo);
 
         barisRingkasan.getChildren().addAll(kartuKebiasaan, kartuStreak, kartuAgenda, kartuSaldo);
 
-        // --- Kartu Grafik Progres 7 Hari Terakhir ---
-        VBox kartuKurva = new VBox(10);
-        kartuKurva.setPadding(new Insets(20));
+        // --- Kartu Kurva Progres 7 Hari Terakhir ---
+        VBox kartuKurva = new VBox(12);
+        kartuKurva.setPadding(new Insets(20, 22, 18, 22));
         kartuKurva.getStyleClass().add("kartu");
 
+        HBox headerKurva = new HBox(10);
+        headerKurva.setAlignment(Pos.CENTER_LEFT);
         Label judulKurva = new Label("Progres 7 hari terakhir");
         judulKurva.getStyleClass().add("judul-kartu");
+        Region pendorongKurva = new Region();
+        HBox.setHgrow(pendorongKurva, Priority.ALWAYS);
+        Label subjudulKurva = new Label("Jumlah kebiasaan tercentang per hari");
+        subjudulKurva.getStyleClass().add("label-redup");
+        headerKurva.getChildren().addAll(judulKurva, pendorongKurva, subjudulKurva);
 
-        kanvasKurva = new Pane() {
-            @Override
-            protected void layoutChildren() {
-                super.layoutChildren();
-                gambarKurva7Hari();
-            }
-        };
-        kanvasKurva.setPrefHeight(165);
-        kanvasKurva.setMinHeight(165);
+        wadahGrafikMingguan = new VBox(6);
+        kartuKurva.getChildren().addAll(headerKurva, wadahGrafikMingguan);
 
-        kartuKurva.getChildren().addAll(judulKurva, kanvasKurva);
-
-        // --- Bagian Agenda Mendatang di Bawah ---
-        VBox bagianAgenda = new VBox(10);
+        // --- Bagian Agenda Mendatang ---
         Label judulAgenda = new Label("Agenda mendatang");
         judulAgenda.getStyleClass().add("subjudul-halaman");
 
-        wadahAgendaMendatang = new VBox(10);
-        bagianAgenda.getChildren().addAll(judulAgenda, wadahAgendaMendatang);
+        daftarAgendaBox = new VBox(10);
 
-        areaTengah.getChildren().addAll(headerHalaman, barisRingkasan, kartuKurva, bagianAgenda);
+        areaTengah.getChildren().addAll(
+                barisHeader,
+                barisRingkasan,
+                kartuKurva,
+                judulAgenda,
+                daftarAgendaBox
+        );
         setContent(areaTengah);
 
         muatUlang();
@@ -139,151 +164,215 @@ public class BerandaView extends ScrollPane implements Pengamat {
 
     public void muatUlang() {
         LocalDate hariIni = LocalDate.now();
-        LocalDateTime sekarang = LocalDateTime.now();
+        lblTanggalHeader.setText(kapitalAwal(hariIni.format(FORMAT_TANGGAL_HEADER)));
 
-        String teksTanggal = hariIni.format(FORMAT_HARI_INI);
-        teksTanggal = teksTanggal.substring(0, 1).toUpperCase() + teksTanggal.substring(1);
-        lblTanggalHeader.setText(teksTanggal);
+        List<Kebiasaan> daftarAktif = kebiasaanController.getDaftarKebiasaanAktif();
 
-        // 1. Kartu Kebiasaan
-        List<Kebiasaan> kebiasaanHariIni = kebiasaanController.getKebiasaanHariIni(hariIni);
-        long selesai = kebiasaanHariIni.stream().filter(k -> k.isSelesaiPada(hariIni)).count();
-        lblNilaiKebiasaan.setText(selesai + "/" + kebiasaanHariIni.size());
+        // Hitung capaian kebiasaan hari ini
+        int wajibHariIni = 0;
+        int selesaiHariIni = 0;
+        for (Kebiasaan k : daftarAktif) {
+            Frekuensi f = k.getFrekuensiPada(hariIni);
+            if (f == null) f = k.getFrekuensiAktif(hariIni);
+            if (f != null && f.bolehDicentangPada(hariIni)) {
+                wajibHariIni++;
+                if (k.isSelesaiPada(hariIni)) {
+                    selesaiHariIni++;
+                }
+            }
+        }
+        lblNilaiKebiasaan.setText(selesaiHariIni + "/" + wajibHariIni);
 
-        // 2. Kartu Streak (streak aktif tertinggi dari kebiasaan yang berjalan)
-        int streakTertinggi = kebiasaanController.getDaftarKebiasaanAktif().stream()
+        // Streak tertinggi
+        int streakMax = daftarAktif.stream()
                 .mapToInt(k -> kebiasaanController.getStreak(k, hariIni))
                 .max()
                 .orElse(0);
-        lblNilaiStreak.setText(streakTertinggi + " hari");
+        lblNilaiStreak.setText(streakMax + " hari");
 
-        // 3. Kartu Agenda
-        List<ItemAgenda> semuaMendatang = agendaController.getDaftarMendatang(hariIni);
-        lblNilaiAgenda.setText(String.valueOf(semuaMendatang.size()));
+        // Jumlah agenda mendatang
+        List<ItemAgenda> mendatang = agendaController.getDaftarMendatang(hariIni);
+        lblNilaiAgenda.setText(String.valueOf(mendatang.size()));
 
-        // 4. Kartu Saldo
-        FolderPengguna folder = DataManager.getInstance().getFolderAktif();
-        if (folder != null) {
-            long saldo = TabunganController.untuk(folder).getSaldo();
-            lblNilaiSaldo.setText(Rupiah.format(saldo));
-        }
+        // Saldo tabungan
+        FolderPengguna folder = Sesi.getInstance().isAktif()
+                ? Sesi.getInstance().getFolder()
+                : (DataManager.getInstance().getFolderAktif() != null
+                ? DataManager.getInstance().getFolderAktif()
+                : new FolderPengguna("default_user"));
+        long saldo = TabunganController.untuk(folder).getSaldo();
+        lblNilaiSaldo.setText(Rupiah.format(saldo));
 
-        gambarKurva7Hari();
-        perbaruiDaftarAgenda(hariIni, sekarang);
+        perbaruiKurvaMingguan(hariIni, daftarAktif);
+        perbaruiAgendaMendatang(hariIni);
     }
 
-    private void gambarKurva7Hari() {
-        kanvasKurva.getChildren().clear();
+    private void perbaruiKurvaMingguan(LocalDate hariIni, List<Kebiasaan> daftarAktif) {
+        wadahGrafikMingguan.getChildren().clear();
 
-        double lebar = kanvasKurva.getWidth();
-        double tinggi = kanvasKurva.getHeight();
-        if (lebar <= 40 || tinggi <= 40) return;
-
-        LocalDate hariIni = LocalDate.now();
-        Map<LocalDate, OptionalDouble> dataKurva = kebiasaanController.getKurva7Hari(hariIni);
-
-        double padKiri = 24;
-        double padKanan = 24;
-        double padAtas = 14;
-        double tinggiLabelHari = 26;
-        double yDasar = tinggi - tinggiLabelHari;
-        double tinggiAreaKurva = yDasar - padAtas;
-        double jarakX = (lebar - padKiri - padKanan) / 6.0;
-
-        List<double[]> titikValid = new ArrayList<>();
+        LocalDate[] tujuhHari = new LocalDate[7];
+        int[] jumlahTercentang = new int[7];
+        int nilaiMaksimal = Math.max(3, daftarAktif.size());
 
         for (int i = 0; i < 7; i++) {
             LocalDate tgl = hariIni.minusDays(6 - i);
-            double x = padKiri + (i * jarakX);
-
-            // Label nama hari di bagian bawah grafik (Sab, Min, Sen, ...)
-            String singkatanHari = NAMA_HARI_PENDEK[tgl.getDayOfWeek().getValue() - 1];
-            Label lblHari = new Label(singkatanHari);
-            lblHari.getStyleClass().add("label-redup");
-            lblHari.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
-            lblHari.setPrefWidth(40);
-            lblHari.setAlignment(Pos.CENTER);
-            lblHari.setLayoutX(x - 20);
-            lblHari.setLayoutY(yDasar + 6);
-            kanvasKurva.getChildren().add(lblHari);
-
-            OptionalDouble opt = dataKurva.getOrDefault(tgl, OptionalDouble.empty());
-            if (opt.isPresent()) {
-                double mentah = opt.getAsDouble();
-                double rasio = (mentah > 1.0) ? (mentah / 100.0) : mentah;
-                rasio = Math.max(0.0, Math.min(1.0, rasio));
-                double y = yDasar - (rasio * tinggiAreaKurva);
-                titikValid.add(new double[]{x, y});
+            tujuhHari[i] = tgl;
+            int hitung = 0;
+            for (Kebiasaan k : daftarAktif) {
+                if (k.isSelesaiPada(tgl)) {
+                    hitung++;
+                }
+            }
+            jumlahTercentang[i] = hitung;
+            if (hitung > nilaiMaksimal) {
+                nilaiMaksimal = hitung;
             }
         }
 
-        if (titikValid.isEmpty()) {
-            // Garis dasar datar bila belum ada catatan kebiasaan sama sekali dalam 7 hari terakhir
-            Line garisKosong = new Line(padKiri, yDasar - 2, lebar - padKanan, yDasar - 2);
-            garisKosong.setStroke(Color.web("#CBD5E1"));
-            garisKosong.setStrokeWidth(2);
-            kanvasKurva.getChildren().add(garisKosong);
-            return;
+        final int skalaAtas = nilaiMaksimal;
+        final double lebarSumbuY = 34.0;
+        final double padAtas = 18.0;
+        final double padBawah = 10.0;
+
+        Pane kanvasDiagram = new Pane() {
+            @Override
+            protected void layoutChildren() {
+                super.layoutChildren();
+                getChildren().clear();
+
+                double lebarTotal = getWidth();
+                double tinggiTotal = getHeight();
+                if (lebarTotal <= lebarSumbuY + 20 || tinggiTotal <= padAtas + padBawah) return;
+
+                double areaX = lebarSumbuY;
+                double lebarPlot = lebarTotal - areaX;
+                double tinggiPlot = tinggiTotal - padAtas - padBawah;
+
+                // 1. Gambar garis bantu horizontal & angka tingkatan sumbu Y (0 s.d. skalaAtas)
+                for (int tingkat = 0; tingkat <= skalaAtas; tingkat++) {
+                    double rasioY = (double) tingkat / skalaAtas;
+                    double y = padAtas + (1.0 - rasioY) * tinggiPlot;
+
+                    Line garisBantu = new Line(areaX, y, lebarTotal, y);
+                    garisBantu.setStroke(tingkat == 0 ? Color.web("#CBD5E1") : Color.web("#E2E8F0"));
+                    garisBantu.setStrokeWidth(1.0);
+                    if (tingkat > 0) {
+                        garisBantu.getStrokeDashArray().addAll(4.0, 4.0);
+                    }
+
+                    Text labelTingkat = new Text(String.valueOf(tingkat));
+                    labelTingkat.setFill(Color.web("#64748B"));
+                    labelTingkat.setFont(Font.font("System", FontWeight.BOLD, 11));
+                    labelTingkat.setX(areaX - 18);
+                    labelTingkat.setY(y + 4);
+
+                    getChildren().addAll(garisBantu, labelTingkat);
+                }
+
+                // 2. Gambar kurva & arsiran capaian 7 hari
+                double lebarKolom = lebarPlot / 7.0;
+                Path pathArsiran = new Path();
+                pathArsiran.getStyleClass().add("kurva-arsiran");
+
+                Path pathGaris = new Path();
+                pathGaris.getStyleClass().add("kurva-garis");
+
+                double[] titikX = new double[7];
+                double[] titikY = new double[7];
+
+                for (int i = 0; i < 7; i++) {
+                    double x = areaX + (i + 0.5) * lebarKolom;
+                    double rasio = (double) jumlahTercentang[i] / skalaAtas;
+                    double y = padAtas + (1.0 - rasio) * tinggiPlot;
+                    titikX[i] = x;
+                    titikY[i] = y;
+
+                    if (i == 0) {
+                        pathGaris.getElements().add(new MoveTo(x, y));
+                        pathArsiran.getElements().add(new MoveTo(x, padAtas + tinggiPlot));
+                        pathArsiran.getElements().add(new LineTo(x, y));
+                    } else {
+                        double midX = (titikX[i - 1] + x) / 2.0;
+                        pathGaris.getElements().add(new CubicCurveTo(midX, titikY[i - 1], midX, y, x, y));
+                        pathArsiran.getElements().add(new CubicCurveTo(midX, titikY[i - 1], midX, y, x, y));
+                    }
+                }
+
+                pathArsiran.getElements().add(new LineTo(titikX[6], padAtas + tinggiPlot));
+                pathArsiran.getElements().add(new ClosePath());
+                getChildren().addAll(pathArsiran, pathGaris);
+
+                // 3. Gambar titik penanda & angka capaian pada tiap hari
+                for (int i = 0; i < 7; i++) {
+                    boolean aktif = jumlahTercentang[i] > 0;
+                    Circle titik = new Circle(titikX[i], titikY[i], aktif ? 4.5 : 3.5);
+                    titik.setFill(aktif ? Color.web("#16A34A") : Color.web("#94A3B8"));
+                    titik.setStroke(Color.WHITE);
+                    titik.setStrokeWidth(1.5);
+
+                    Text angkaTitik = new Text(String.valueOf(jumlahTercentang[i]));
+                    angkaTitik.setFill(aktif ? Color.web("#15803D") : Color.web("#94A3B8"));
+                    angkaTitik.setFont(Font.font("System", FontWeight.BOLD, 11));
+                    angkaTitik.setX(titikX[i] - 3.5);
+                    angkaTitik.setY(titikY[i] - 8);
+
+                    getChildren().addAll(titik, angkaTitik);
+                }
+            }
+        };
+        kanvasDiagram.setPrefHeight(185);
+        kanvasDiagram.setMinHeight(185);
+
+        // Baris label hari & tanggal di bawah grafik (sejajar kolom plot)
+        HBox barisHari = new HBox();
+        barisHari.setPadding(new Insets(2, 0, 0, lebarSumbuY));
+        barisHari.setAlignment(Pos.CENTER);
+
+        for (LocalDate tgl : tujuhHari) {
+            boolean adalahHariIni = tgl.equals(hariIni);
+            String namaHari = bersihkanTitikHari(tgl.format(FORMAT_HARI_SINGKAT));
+
+            Label lblHari = new Label(namaHari);
+            lblHari.setStyle(adalahHariIni
+                    ? "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #16A34A;"
+                    : "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #475569;");
+
+            Label lblTgl = new Label(String.valueOf(tgl.getDayOfMonth()));
+            lblTgl.setStyle(adalahHariIni
+                    ? "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #16A34A;"
+                    : "-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+
+            VBox kolomHari = new VBox(1, lblHari, lblTgl);
+            kolomHari.setAlignment(Pos.CENTER);
+            kolomHari.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(kolomHari, Priority.ALWAYS);
+            barisHari.getChildren().add(kolomHari);
         }
 
-        if (titikValid.size() == 1) {
-            double[] p = titikValid.get(0);
-            Circle titik = new Circle(p[0], p[1], 5);
-            titik.getStyleClass().add("kurva-titik");
-            kanvasKurva.getChildren().add(titik);
-            return;
-        }
-
-        Path pathGaris = new Path();
-        pathGaris.getStyleClass().add("kurva-garis");
-
-        Path pathArsiran = new Path();
-        pathArsiran.getStyleClass().add("kurva-arsiran");
-
-        double[] awal = titikValid.get(0);
-        pathGaris.getElements().add(new MoveTo(awal[0], awal[1]));
-
-        pathArsiran.getElements().add(new MoveTo(awal[0], yDasar));
-        pathArsiran.getElements().add(new LineTo(awal[0], awal[1]));
-
-        for (int i = 1; i < titikValid.size(); i++) {
-            double[] prev = titikValid.get(i - 1);
-            double[] curr = titikValid.get(i);
-            double midX = (prev[0] + curr[0]) / 2.0;
-
-            pathGaris.getElements().add(new CubicCurveTo(midX, prev[1], midX, curr[1], curr[0], curr[1]));
-            pathArsiran.getElements().add(new CubicCurveTo(midX, prev[1], midX, curr[1], curr[0], curr[1]));
-        }
-
-        double[] akhir = titikValid.get(titikValid.size() - 1);
-        pathArsiran.getElements().add(new LineTo(akhir[0], yDasar));
-        pathArsiran.getElements().add(new ClosePath());
-
-        kanvasKurva.getChildren().addAll(pathArsiran, pathGaris);
+        wadahGrafikMingguan.getChildren().addAll(kanvasDiagram, barisHari);
     }
 
-    private void perbaruiDaftarAgenda(LocalDate hariIni, LocalDateTime sekarang) {
-        wadahAgendaMendatang.getChildren().clear();
+    private void perbaruiAgendaMendatang(LocalDate hariIni) {
+        daftarAgendaBox.getChildren().clear();
 
         List<ItemAgenda> terdekat = agendaController.getAgendaTerdekatBeranda(hariIni);
         if (terdekat.isEmpty()) {
-            HBox kartuKosong = new HBox();
+            VBox kartuKosong = new VBox();
             kartuKosong.setPadding(new Insets(16, 20, 16, 20));
             kartuKosong.getStyleClass().add("kartu");
-            Label kosong = new Label("Belum ada tugas atau jadwal mendatang.");
-            kosong.getStyleClass().add("label-redup");
-            kartuKosong.getChildren().add(kosong);
-            wadahAgendaMendatang.getChildren().add(kartuKosong);
+            Label lblKosong = new Label("Tidak ada tugas atau jadwal mendatang dalam waktu dekat.");
+            lblKosong.getStyleClass().add("label-redup");
+            kartuKosong.getChildren().add(lblKosong);
+            daftarAgendaBox.getChildren().add(kartuKosong);
             return;
         }
 
         for (ItemAgenda item : terdekat) {
-            HBox barisKartu = new HBox(12);
-            barisKartu.setAlignment(Pos.CENTER_LEFT);
-            barisKartu.setPadding(new Insets(14, 20, 14, 20));
-            barisKartu.getStyleClass().add("kartu");
+            HBox baris = new HBox(12);
+            baris.setAlignment(Pos.CENTER_LEFT);
+            baris.setPadding(new Insets(14, 18, 14, 18));
+            baris.getStyleClass().add("kartu");
 
-            Node ikonKiri;
             if (item instanceof Tugas tugas) {
                 CheckBox cek = new CheckBox();
                 cek.setSelected(tugas.isSelesai());
@@ -292,41 +381,42 @@ public class BerandaView extends ScrollPane implements Pengamat {
                     DataManager.getInstance().simpan();
                     muatUlang();
                 });
-                ikonKiri = cek;
+                baris.getChildren().add(cek);
             } else {
-                Circle titikJadwal = new Circle(7);
-                titikJadwal.setFill(Color.TRANSPARENT);
-                titikJadwal.setStroke(Color.web("#17AF5C"));
-                titikJadwal.setStrokeWidth(2.2);
-                ikonKiri = titikJadwal;
+                Region titikJadwal = new Region();
+                titikJadwal.setPrefSize(10, 10);
+                titikJadwal.setMinSize(10, 10);
+                titikJadwal.setStyle("-fx-background-color: #2563EB; -fx-background-radius: 5;");
+                baris.getChildren().add(titikJadwal);
             }
 
-            Label lblNama = new Label(item.getNama());
-            lblNama.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+            Label lblJudul = new Label(item.getNama());
+            lblJudul.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+            baris.getChildren().add(lblJudul);
 
-            barisKartu.getChildren().addAll(ikonKiri, lblNama);
-
-            if (item instanceof Tugas t && t.isTerlambat(sekarang)) {
+            if (item instanceof Tugas tugas && tugas.getTanggal().isBefore(hariIni)) {
                 Label badgeTerlambat = new Label("Terlambat");
                 badgeTerlambat.getStyleClass().add("badge-terlambat");
-                barisKartu.getChildren().add(badgeTerlambat);
+                baris.getChildren().add(badgeTerlambat);
             }
 
             Region pendorong = new Region();
             HBox.setHgrow(pendorong, Priority.ALWAYS);
 
-            LocalDate tgl = (item instanceof Jadwal j) ? j.getTanggalTerdekat(hariIni) : item.getTanggal();
-            String jam = item.isSeharian() ? "seharian" : item.getJam().format(FORMAT_JAM);
-            Label lblWaktu = new Label(tgl.format(FORMAT_AGENDA) + " · " + jam);
+            LocalDate tglTampil = (item instanceof Jadwal j) ? j.getTanggalTerdekat(hariIni) : item.getTanggal();
+            String teksWaktu = kapitalAwal(bersihkanTitikHari(tglTampil.format(FORMAT_AGENDA)))
+                    + (item.isSeharian() ? " · Seharian" : " · " + item.getJam().format(FORMAT_JAM));
+
+            Label lblWaktu = new Label(teksWaktu);
             lblWaktu.getStyleClass().add("label-redup");
 
-            barisKartu.getChildren().addAll(pendorong, lblWaktu);
-            wadahAgendaMendatang.getChildren().add(barisKartu);
+            baris.getChildren().addAll(pendorong, lblWaktu);
+            daftarAgendaBox.getChildren().add(baris);
         }
     }
 
-    private VBox buatKartuStat(String judul, Label nilai) {
-        VBox kartu = new VBox(6);
+    private VBox buatKartuRingkasan(String judul, Label nilai) {
+        VBox kartu = new VBox(8);
         kartu.setPadding(new Insets(18, 20, 18, 20));
         kartu.getStyleClass().add("kartu");
         HBox.setHgrow(kartu, Priority.ALWAYS);
@@ -336,5 +426,14 @@ public class BerandaView extends ScrollPane implements Pengamat {
 
         kartu.getChildren().addAll(lblJudul, nilai);
         return kartu;
+    }
+
+    private String kapitalAwal(String teks) {
+        if (teks == null || teks.isEmpty()) return "";
+        return teks.substring(0, 1).toUpperCase(LOKAL_ID) + teks.substring(1);
+    }
+
+    private String bersihkanTitikHari(String teks) {
+        return teks == null ? "" : teks.replace(".", "");
     }
 }

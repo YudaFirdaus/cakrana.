@@ -146,9 +146,9 @@ public class TabunganView extends ScrollPane implements Pengamat {
         ToggleButton tabTercapai = new ToggleButton("Tercapai (" + daftarTercapai.size() + ")");
         ToggleButton tabRiwayat = new ToggleButton("Riwayat (" + daftarRiwayat.size() + ")");
 
-        tabWishlist.getStyleClass().add("tab-agenda");
-        tabTercapai.getStyleClass().add("tab-agenda");
-        tabRiwayat.getStyleClass().add("tab-agenda");
+        tabWishlist.getStyleClass().add("tab-tabungan");
+        tabTercapai.getStyleClass().add("tab-tabungan");
+        tabRiwayat.getStyleClass().add("tab-tabungan");
 
         tabWishlist.setToggleGroup(grupTab);
         tabTercapai.setToggleGroup(grupTab);
@@ -296,7 +296,7 @@ public class TabunganView extends ScrollPane implements Pengamat {
 
             ProgressBar bar = new ProgressBar(Math.min(1.0, (double) w.teralokasi() / w.getHarga())); // membuat batang progres alokasi
             bar.setMaxWidth(Double.MAX_VALUE);
-            bar.getStyleClass().add("progress-target");
+            bar.getStyleClass().add("progress-tabungan");
 
             kartuItem.getChildren().addAll(lblInfoKotak, gridKotak, bar);
         }
@@ -587,8 +587,8 @@ public class TabunganView extends ScrollPane implements Pengamat {
         ToggleGroup grupJenis = new ToggleGroup();
         ToggleButton btnSetor = new ToggleButton("Setor Uang"); // membuat tombol pilihan jenis transaksi
         ToggleButton btnTarik = new ToggleButton("Tarik Uang");
-        btnSetor.getStyleClass().add("tab-agenda");
-        btnTarik.getStyleClass().add("tab-agenda");
+        btnSetor.getStyleClass().add("tab-tabungan");
+        btnTarik.getStyleClass().add("tab-tabungan");
         btnSetor.setToggleGroup(grupJenis);
         btnTarik.setToggleGroup(grupJenis);
         btnSetor.setSelected(true);

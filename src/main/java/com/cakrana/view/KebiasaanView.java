@@ -123,15 +123,15 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
     }
 
     public void muatUlang() {
-        LocalDate hariIni = LocalDate.now(); // mengambil tanggal hari ini dari sistem
-        LocalDate seninPekanIni = hariIni.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)); // mencari tanggal hari Senin pada pekan ini
+        LocalDate hariIni = LocalDate.now();
+        LocalDate seninPekanIni = hariIni.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         if (seninDitampilkan == null) {
             seninDitampilkan = seninPekanIni;
         }
 
         perbaruiKartuTabel(hariIni, seninPekanIni, seninDitampilkan);
         perbaruiKartuKurva(hariIni, seninDitampilkan);
-        perbaruiKartuTarget(hariIni, seninPekanIni);
+        perbaruiKartuTarget(hariIni, seninPekanIni, seninDitampilkan);
         perbaruiKartuArsip(hariIni);
     }
 
@@ -266,7 +266,7 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
         kartuKurva.getChildren().addAll(judulKurva, subjudulKurva, wadahGrafik, sumbuHariKurva);
     }
 
-    private void perbaruiKartuTarget(LocalDate hariIni, LocalDate seninPekanIni) {
+    private void perbaruiKartuTarget(LocalDate hariIni, LocalDate seninPekanIni, LocalDate seninPekan) {
         kartuTarget.getChildren().clear();
 
         Label judulTarget = new Label("Target mingguan");
@@ -277,7 +277,7 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
 
         kartuTarget.getChildren().addAll(judulTarget, subjudulTarget);
 
-        List<Kebiasaan> daftarTarget = controller.getDaftarTargetMingguan(hariIni); // mengambil daftar kebiasaan bertipe target mingguan
+        List<Kebiasaan> daftarTarget = controller.getDaftarTargetMingguan(hariIni);
         if (daftarTarget.isEmpty()) {
             Label kosong = new Label("Belum ada kebiasaan bertipe target mingguan.");
             kosong.getStyleClass().add("label-redup");
@@ -285,28 +285,42 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
             return;
         }
 
-        int sisaHari = 7 - hariIni.getDayOfWeek().getValue(); // menghitung sisa hari menuju hari Minggu pekan ini
+        LocalDate mingguPekan = seninPekan.plusDays(6);
+        LocalDate acuanPekan = seninPekan.equals(seninPekanIni)
+                ? hariIni
+                : (seninPekan.isBefore(seninPekanIni) ? mingguPekan : seninPekan);
+
+        int modePekan = seninPekan.equals(seninPekanIni) ? 0 : (seninPekan.isBefore(seninPekanIni) ? -1 : 1);
+        int sisaHari = (modePekan == 0) ? (7 - hariIni.getDayOfWeek().getValue()) : 0;
 
         for (Kebiasaan item : daftarTarget) {
-            Frekuensi frekuensi = item.getFrekuensiAktif(hariIni); // mengambil aturan frekuensi yang sedang berlaku
+            Frekuensi frekuensi = item.getFrekuensiPada(acuanPekan);
+            if (frekuensi == null) {
+                frekuensi = item.getFrekuensiAktif(hariIni);
+            }
             if (!(frekuensi instanceof TargetMingguan tm)) continue;
 
-            int tercapai = tm.hitungCapaianPekan(hariIni, item.getTanggalSelesai()); // menghitung jumlah centang pada pekan berjalan
+            int tercapai = tm.hitungCapaianPekan(acuanPekan, item.getTanggalSelesai());
             int target = tm.getTargetPerMinggu();
-            int streak = controller.getStreak(item, hariIni); // mengambil jumlah streak pekan berturut-turut
+            int streak = controller.getStreak(item, acuanPekan);
 
             int[] riwayatEnamPekan = new int[6];
             for (int idx = 0; idx < 5; idx++) {
-                LocalDate seninPekanLalu = seninPekanIni.minusWeeks(5 - idx); // menghitung tanggal Senin pada 1 hingga 5 pekan lalu
+                LocalDate seninPekanLalu = seninPekan.minusWeeks(5 - idx);
                 riwayatEnamPekan[idx] = tm.isTercapaiPada(seninPekanLalu, item.getTanggalSelesai()) ? 1 : 0;
             }
-            riwayatEnamPekan[5] = tm.isTercapaiPada(seninPekanIni, item.getTanggalSelesai()) ? 1 : -1;
+            if (modePekan < 0) {
+                riwayatEnamPekan[5] = tm.isTercapaiPada(seninPekan, item.getTanggalSelesai()) ? 1 : 0;
+            } else {
+                riwayatEnamPekan[5] = tm.isTercapaiPada(seninPekan, item.getTanggalSelesai()) ? 1 : -1;
+            }
 
             VBox blokTarget = buatItemTargetMingguan(
                     item.getNama(),
                     tercapai,
                     target,
                     sisaHari,
+                    modePekan,
                     riwayatEnamPekan,
                     streak
             );
@@ -723,7 +737,10 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
 
         for (int i = 0; i < 7; i++) {
             LocalDate tanggalKolom = seninPekan.plusDays(i);
-            Frekuensi frekuensiHari = item.getFrekuensiPada(tanggalKolom); // mengecek aturan frekuensi yang berlaku pada tanggal kolom
+            Frekuensi frekuensiHari = item.getFrekuensiPada(tanggalKolom);
+            if (frekuensiHari == null && !tanggalKolom.isAfter(hariIni)) {
+                frekuensiHari = item.getFrekuensiAktif(hariIni);
+            }
             Node isiKolomHari;
 
             if (frekuensiHari == null || !frekuensiHari.bolehDicentangPada(tanggalKolom)) {
@@ -732,11 +749,11 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
                 tandaStrip.setAlignment(Pos.CENTER);
                 isiKolomHari = tandaStrip;
             } else {
-                CheckBox cek = new CheckBox(); // membuat komponen kotak centang
-                cek.setSelected(item.isSelesaiPada(tanggalKolom)); // mencentang kotak jika tanggal tersebut sudah selesai
-                cek.setDisable(!item.bolehDicentang(tanggalKolom, hariIni)); // mengunci kotak untuk tanggal masa depan
+                CheckBox cek = new CheckBox();
+                cek.setSelected(item.isSelesaiPada(tanggalKolom));
+                cek.setDisable(tanggalKolom.isAfter(hariIni));
                 cek.setOnAction(e -> {
-                    controller.toggleCentang(item, tanggalKolom, hariIni); // mencatat atau membatalkan centang lewat controller
+                    controller.toggleCentang(item, tanggalKolom, hariIni);
                     DataManager.getInstance().simpan();
                     muatUlang();
                 });
@@ -866,6 +883,7 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
             int tercapai,
             int target,
             int sisaHari,
+            int modePekan,
             int[] riwayatEnamPekan,
             int streakPekan
     ) {
@@ -886,27 +904,36 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
         barisJudul.getChildren().addAll(lblNama, pendorong, lblCapaian);
 
         double rasio = Math.min(1.0, (double) tercapai / target);
-        ProgressBar barProgres = new ProgressBar(rasio); // membuat batang indikator progres horizontal
+        ProgressBar barProgres = new ProgressBar(rasio);
         barProgres.setMaxWidth(Double.MAX_VALUE);
         barProgres.getStyleClass().add("progress-target");
 
         int kurang = Math.max(0, target - tercapai);
-        String teksStatus = (kurang == 0)
-                ? "Target pekan ini sudah tercapai!"
-                : "Kurang " + kurang + " kali lagi, sisa " + sisaHari + " hari";
+        String teksStatus;
+        if (modePekan > 0) {
+            teksStatus = "Belum dimulai (pekan mendatang)";
+        } else if (modePekan < 0) {
+            teksStatus = (kurang == 0)
+                    ? "Target pekan ini sudah tercapai!"
+                    : "Kurang " + kurang + " kali dari target pada pekan ini";
+        } else {
+            teksStatus = (kurang == 0)
+                    ? "Target pekan ini sudah tercapai!"
+                    : "Kurang " + kurang + " kali lagi, sisa " + sisaHari + " hari";
+        }
         Label lblStatus = new Label(teksStatus);
         lblStatus.getStyleClass().add("label-redup");
 
         Label lblJudulRiwayat = new Label("Enam pekan terakhir");
         lblJudulRiwayat.getStyleClass().add("label-redup");
-        VBox.setMargin(lblJudulRiwayat, new Insets(4, 0, 0, 0)); // mengatur jarak batas luar (margin) komponen
+        VBox.setMargin(lblJudulRiwayat, new Insets(4, 0, 0, 0));
 
         HBox barisKotakPekan = new HBox(6);
         barisKotakPekan.setAlignment(Pos.CENTER_LEFT);
         for (int status : riwayatEnamPekan) {
             Region kotak = new Region();
-            kotak.setPrefSize(22, 22); // mengatur lebar dan tinggi komponen sekaligus
-            kotak.setMinSize(22, 22); // mengunci batas lebar dan tinggi minimum sekaligus
+            kotak.setPrefSize(22, 22);
+            kotak.setMinSize(22, 22);
             if (status == 1) {
                 kotak.getStyleClass().add("kotak-pekan-terpenuhi");
             } else if (status == 0) {
