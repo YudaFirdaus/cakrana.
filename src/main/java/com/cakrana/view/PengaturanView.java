@@ -39,7 +39,7 @@ public class PengaturanView extends ScrollPane {
 
         PengaturanPengingat pengingat = controller.getPengingat();
 
-        // --- Kartu pengaturan pengingat ---
+        // --- Kartu pengaturan pengingat & sistem ---
         VBox kartuPengingat = new VBox(16);
         kartuPengingat.setPadding(new Insets(24));
         kartuPengingat.getStyleClass().add("kartu");
@@ -55,7 +55,11 @@ public class PengaturanView extends ScrollPane {
         cekBunyi.setStyle("-fx-text-fill: #1E293B; -fx-font-weight: bold;");
         cekBunyi.setSelected(pengingat.isBunyi());
 
-        // Pemilih jam pagi bawaan
+        CheckBox cekStartWindows = new CheckBox("Jalankan Cakrana otomatis saat Windows menyala");
+        cekStartWindows.setStyle("-fx-text-fill: #1E293B; -fx-font-weight: bold;");
+        cekStartWindows.setSelected(controller.getPengaturan().isStartWithWindows());
+        cekStartWindows.setOnAction(e -> controller.setStartWithWindows(cekStartWindows.isSelected()));
+
         // Pemilih jam pagi bawaan
         ComboBox<String> cbJamPagi = new ComboBox<>();
         for (int j = 0; j < 24; j++) cbJamPagi.getItems().add(String.format("%02d", j));
@@ -102,6 +106,20 @@ public class PengaturanView extends ScrollPane {
         lblStatusPengingat.setVisible(false);
         lblStatusPengingat.setManaged(false);
 
+        Button btnUjiNotifikasi = new Button("Uji Notifikasi");
+        btnUjiNotifikasi.getStyleClass().add("tombol-sekunder");
+        btnUjiNotifikasi.setOnAction(e -> {
+            if (cekBunyi.isSelected()) {
+                NotifikasiSistem.bunyi();
+            }
+            NotifikasiSistem.tampilkan("Cakrana", "Uji coba notifikasi pengingat berhasil.");
+            Alert dialogUji = new Alert(Alert.AlertType.INFORMATION);
+            dialogUji.setTitle("Pengingat Cakrana");
+            dialogUji.setHeaderText("Uji Coba Notifikasi");
+            dialogUji.setContentText("Suara dan notifikasi sistem aktif sesuai pengaturanmu.");
+            dialogUji.show();
+        });
+
         Button btnSimpanPengingat = new Button("Simpan Pengaturan");
         btnSimpanPengingat.getStyleClass().add("tombol-utama");
         btnSimpanPengingat.setOnAction(e -> {
@@ -116,6 +134,8 @@ public class PengaturanView extends ScrollPane {
                         jamBaru,
                         cbPolaTugas.getValue()
                 ); // menyimpan pengaturan pengingat ke CSV
+                controller.setStartWithWindows(cekStartWindows.isSelected());
+
                 DataManager.getInstance().getPengaturanPengingat().setAktif(cekAktif.isSelected());
                 DataManager.getInstance().getPengaturanPengingat().setBunyi(cekBunyi.isSelected());
                 DataManager.getInstance().getPengaturanPengingat().setJamPagiBawaan(jamBaru);
@@ -133,13 +153,14 @@ public class PengaturanView extends ScrollPane {
             }
         });
 
-        HBox barisSimpan = new HBox(btnSimpanPengingat);
+        HBox barisSimpan = new HBox(10, btnUjiNotifikasi, btnSimpanPengingat);
         barisSimpan.setAlignment(Pos.CENTER_RIGHT);
 
         kartuPengingat.getChildren().addAll(
                 judulPengingat,
                 cekAktif,
                 cekBunyi,
+                cekStartWindows,
                 barisJamPagi,
                 barisPolaTugas,
                 lblStatusPengingat,
@@ -195,6 +216,13 @@ public class PengaturanView extends ScrollPane {
             Optional<ButtonType> hasil = konfirmasi.showAndWait();
             if (hasil.isPresent() && hasil.get() == ButtonType.OK) {
                 int terhapus = controller.hapusSemuaData(); // menghapus seluruh isi CSV pengguna
+                cekAktif.setSelected(true);
+                cekBunyi.setSelected(true);
+                cekStartWindows.setSelected(false);
+                cbJamPagi.setValue("07");
+                cbMenitPagi.setValue("00");
+                cbPolaTugas.setValue(PengaturanPengingat.TANPA);
+
                 Alert info = new Alert(Alert.AlertType.INFORMATION,
                         "Selesai. " + terhapus + " berkas data telah dikosongkan.");
                 info.showAndWait();

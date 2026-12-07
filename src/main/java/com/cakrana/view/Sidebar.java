@@ -1,6 +1,8 @@
 package com.cakrana.view;
 
 import com.cakrana.core.Sesi;
+import com.cakrana.core.DataManager;
+import com.cakrana.core.Pengamat;
 import com.cakrana.model.Pengguna;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -20,7 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public class Sidebar extends VBox {
+public class Sidebar extends VBox implements Pengamat {
 
     private final Map<String, Button> daftarTombol = new LinkedHashMap<>();
     private final Map<String, SVGPath> daftarIkon = new LinkedHashMap<>();
@@ -33,6 +35,7 @@ public class Sidebar extends VBox {
 
     public Sidebar(Consumer<String> aksiPilihMenu, Runnable aksiKeluar) {
         this.aksiPilihMenu = aksiPilihMenu;
+        DataManager.getInstance().daftarkan(this);
 
         getStyleClass().add("sidebar");
         setSpacing(8);
@@ -108,6 +111,11 @@ public class Sidebar extends VBox {
                 pendorong, garisPemisah,
                 tombolProfil, pengaturan, keluar
         );
+    }
+
+    @Override
+    public void diperbarui() {
+        perbaruiNamaPengguna();
     }
 
     public void perbaruiNamaPengguna() {

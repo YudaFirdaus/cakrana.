@@ -123,6 +123,7 @@ public class TabunganView extends ScrollPane implements Pengamat {
 
     @Override
     public void diperbarui() {
+        inisialisasiController();
         muatUlang();
     }
 

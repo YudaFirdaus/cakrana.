@@ -34,7 +34,10 @@ import java.util.*;
 public class KebiasaanView extends ScrollPane implements Pengamat {
 
     private static final String[] NAMA_HARI = {"Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"};
+    private static final Locale LOKAL_ID = Locale.forLanguageTag("id-ID");
     private static final DateTimeFormatter FORMAT_JAM = DateTimeFormatter.ofPattern("HH.mm");
+    private static final DateTimeFormatter FORMAT_RENTANG = DateTimeFormatter.ofPattern("dd MMM", LOKAL_ID);
+    private static final DateTimeFormatter FORMAT_RENTANG_TAHUN = DateTimeFormatter.ofPattern("dd MMM yyyy", LOKAL_ID);
 
     private final KebiasaanController controller;
     private final PengingatController pengingatController;
@@ -43,10 +46,13 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
     private final VBox kartuTarget;
     private final VBox kartuArsip;
 
+    private LocalDate seninDitampilkan;
+
     public KebiasaanView() {
         pastikanDataDimuat();
         this.controller = new KebiasaanController(); // membuat penghubung logika ke KebiasaanController
         this.pengingatController = new PengingatController(); // membuat penghubung logika ke PengingatController
+        this.seninDitampilkan = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         DataManager.getInstance().daftarkan(this);
 
         getStyleClass().add("scroll-transparan"); // menambahkan kelas gaya dari file CSS
@@ -119,16 +125,20 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
     public void muatUlang() {
         LocalDate hariIni = LocalDate.now(); // mengambil tanggal hari ini dari sistem
         LocalDate seninPekanIni = hariIni.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)); // mencari tanggal hari Senin pada pekan ini
+        if (seninDitampilkan == null) {
+            seninDitampilkan = seninPekanIni;
+        }
 
-        perbaruiKartuTabel(hariIni, seninPekanIni);
-        perbaruiKartuKurva(hariIni, seninPekanIni);
+        perbaruiKartuTabel(hariIni, seninPekanIni, seninDitampilkan);
+        perbaruiKartuKurva(hariIni, seninDitampilkan);
         perbaruiKartuTarget(hariIni, seninPekanIni);
         perbaruiKartuArsip(hariIni);
     }
 
-    private void perbaruiKartuTabel(LocalDate hariIni, LocalDate seninPekanIni) {
+    private void perbaruiKartuTabel(LocalDate hariIni, LocalDate seninPekanIni, LocalDate seninPekan) {
         kartuTabel.getChildren().clear(); // menghapus seluruh isi elemen di dalam wadah
-        kartuTabel.getChildren().add(buatBarisHeaderHari()); // menambahkan satu elemen ke dalam wadah
+        kartuTabel.getChildren().add(buatBarisNavigasiPekan(seninPekanIni, seninPekan));
+        kartuTabel.getChildren().add(buatBarisHeaderHari(hariIni, seninPekan)); // menambahkan header nama hari & tanggal
 
         List<Kebiasaan> daftarAktif = controller.getDaftarKebiasaanAktif(); // mengambil daftar kebiasaan aktif dari controller
         if (daftarAktif.isEmpty()) {
@@ -140,11 +150,58 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
         }
 
         for (Kebiasaan item : daftarAktif) {
-            kartuTabel.getChildren().add(buatBarisKebiasaan(item, hariIni, seninPekanIni));
+            kartuTabel.getChildren().add(buatBarisKebiasaan(item, hariIni, seninPekanIni, seninPekan));
         }
     }
 
-    private void perbaruiKartuKurva(LocalDate hariIni, LocalDate seninPekanIni) {
+    private HBox buatBarisNavigasiPekan(LocalDate seninPekanIni, LocalDate seninPekan) {
+        HBox barisNav = new HBox(8);
+        barisNav.setAlignment(Pos.CENTER_LEFT);
+        barisNav.setPadding(new Insets(0, 0, 8, 0));
+
+        Button btnSebelumnya = new Button("<");
+        btnSebelumnya.getStyleClass().add("tombol-baris-sekunder");
+        btnSebelumnya.setOnAction(e -> {
+            seninDitampilkan = seninDitampilkan.minusWeeks(1);
+            muatUlang();
+        });
+
+        LocalDate mingguPekan = seninPekan.plusDays(6);
+        String teksRentang = seninPekan.format(FORMAT_RENTANG) + " – " + mingguPekan.format(FORMAT_RENTANG_TAHUN);
+        if (seninPekan.equals(seninPekanIni)) {
+            teksRentang += " (Pekan ini)";
+        }
+
+        Label lblRentang = new Label(teksRentang);
+        lblRentang.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+        lblRentang.setPadding(new Insets(0, 4, 0, 4));
+
+        Button btnBerikutnya = new Button(">");
+        btnBerikutnya.getStyleClass().add("tombol-baris-sekunder");
+        btnBerikutnya.setOnAction(e -> {
+            seninDitampilkan = seninDitampilkan.plusWeeks(1);
+            muatUlang();
+        });
+
+        Region pendorong = new Region();
+        HBox.setHgrow(pendorong, Priority.ALWAYS);
+
+        barisNav.getChildren().addAll(btnSebelumnya, lblRentang, btnBerikutnya, pendorong);
+
+        if (!seninPekan.equals(seninPekanIni)) {
+            Button btnPekanIni = new Button("Kembali ke pekan ini");
+            btnPekanIni.getStyleClass().add("tombol-baris-sekunder");
+            btnPekanIni.setOnAction(e -> {
+                seninDitampilkan = seninPekanIni;
+                muatUlang();
+            });
+            barisNav.getChildren().add(btnPekanIni);
+        }
+
+        return barisNav;
+    }
+
+    private void perbaruiKartuKurva(LocalDate hariIni, LocalDate seninPekan) {
         kartuKurva.getChildren().clear();
 
         Label judulKurva = new Label("Kurva harian");
@@ -155,7 +212,7 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
 
         Double[] dataPersen = new Double[7];
         for (int i = 0; i < 7; i++) {
-            LocalDate tanggalKolom = seninPekanIni.plusDays(i); // menghitung tanggal untuk kolom hari ke-i
+            LocalDate tanggalKolom = seninPekan.plusDays(i); // menghitung tanggal untuk kolom hari ke-i
             if (tanggalKolom.isAfter(hariIni)) {
                 dataPersen[i] = null;
             } else {
@@ -547,7 +604,7 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
         return null;
     }
 
-    private HBox buatBarisHeaderHari() {
+    private HBox buatBarisHeaderHari(LocalDate hariIni, LocalDate seninPekan) {
         HBox baris = new HBox(10);
         baris.setAlignment(Pos.CENTER_LEFT);
         baris.setPadding(new Insets(0, 0, 10, 0));
@@ -568,13 +625,25 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
 
         baris.getChildren().addAll(kolomNama, kolomFrekuensi, pendorong);
 
-        for (String hari : NAMA_HARI) {
-            Label lblHari = new Label(hari);
-            lblHari.getStyleClass().add("label-redup");
-            lblHari.setPrefWidth(36);
-            lblHari.setMinWidth(36);
-            lblHari.setAlignment(Pos.CENTER);
-            baris.getChildren().add(lblHari);
+        for (int i = 0; i < 7; i++) {
+            LocalDate tanggalKolom = seninPekan.plusDays(i);
+            boolean adalahHariIni = tanggalKolom.equals(hariIni);
+
+            Label lblHari = new Label(NAMA_HARI[i]);
+            lblHari.setStyle(adalahHariIni
+                    ? "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #17AF5C;"
+                    : "-fx-font-size: 12px; -fx-text-fill: #64748B;");
+
+            Label lblTanggal = new Label(String.valueOf(tanggalKolom.getDayOfMonth()));
+            lblTanggal.setStyle(adalahHariIni
+                    ? "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #17AF5C;"
+                    : "-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
+
+            VBox kolomTanggal = new VBox(1, lblHari, lblTanggal);
+            kolomTanggal.setPrefWidth(36);
+            kolomTanggal.setMinWidth(36);
+            kolomTanggal.setAlignment(Pos.CENTER);
+            baris.getChildren().add(kolomTanggal);
         }
 
         Label kolomPekan = new Label("Pekan");
@@ -587,7 +656,7 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
         return baris;
     }
 
-    private HBox buatBarisKebiasaan(Kebiasaan item, LocalDate hariIni, LocalDate seninPekanIni) {
+    private HBox buatBarisKebiasaan(Kebiasaan item, LocalDate hariIni, LocalDate seninPekanIni, LocalDate seninPekan) {
         HBox baris = new HBox(10);
         baris.setAlignment(Pos.CENTER_LEFT);
         baris.setPadding(new Insets(10, 0, 10, 0));
@@ -624,7 +693,7 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
         baris.getChildren().addAll(wadahNama, wadahPil, pendorong);
 
         for (int i = 0; i < 7; i++) {
-            LocalDate tanggalKolom = seninPekanIni.plusDays(i);
+            LocalDate tanggalKolom = seninPekan.plusDays(i);
             Frekuensi frekuensiHari = item.getFrekuensiPada(tanggalKolom); // mengecek aturan frekuensi yang berlaku pada tanggal kolom
             Node isiKolomHari;
 
@@ -652,7 +721,8 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
             baris.getChildren().add(selHari);
         }
 
-        String infoPekan = controller.getTeksCapaianMingguan(item, hariIni); // mengambil teks capaian pekan (misal 2/3 atau -)
+        LocalDate acuanPekan = seninPekan.equals(seninPekanIni) ? hariIni : seninPekan.plusDays(6);
+        String infoPekan = controller.getTeksCapaianMingguan(item, acuanPekan); // mengambil teks capaian pekan pada pekan yang dilihat
         Label lblPekan = new Label(infoPekan);
         lblPekan.setPrefWidth(65);
         lblPekan.setMinWidth(65);
