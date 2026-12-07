@@ -36,8 +36,8 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
     private static final String[] NAMA_HARI = {"Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"};
     private static final Locale LOKAL_ID = Locale.forLanguageTag("id-ID");
     private static final DateTimeFormatter FORMAT_JAM = DateTimeFormatter.ofPattern("HH.mm");
-    private static final DateTimeFormatter FORMAT_RENTANG = DateTimeFormatter.ofPattern("dd MMM", LOKAL_ID);
-    private static final DateTimeFormatter FORMAT_RENTANG_TAHUN = DateTimeFormatter.ofPattern("dd MMM yyyy", LOKAL_ID);
+    private static final DateTimeFormatter FORMAT_BULAN_PENUH = DateTimeFormatter.ofPattern("MMMM", LOKAL_ID);
+    private static final DateTimeFormatter FORMAT_BULAN_PENDEK = DateTimeFormatter.ofPattern("MMM", LOKAL_ID);
 
     private final KebiasaanController controller;
     private final PengingatController pengingatController;
@@ -159,37 +159,35 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
         barisNav.setAlignment(Pos.CENTER_LEFT);
         barisNav.setPadding(new Insets(0, 0, 8, 0));
 
-        Button btnSebelumnya = new Button("<");
-        btnSebelumnya.getStyleClass().add("tombol-baris-sekunder");
-        btnSebelumnya.setOnAction(e -> {
+        // --- Kiri (di atas kolom Kebiasaan): navigasi pekan dengan nama bulan saja ---
+        Button btnPekanSebelumnya = new Button("<");
+        btnPekanSebelumnya.getStyleClass().add("tombol-baris-sekunder");
+        btnPekanSebelumnya.setOnAction(e -> {
             seninDitampilkan = seninDitampilkan.minusWeeks(1);
             muatUlang();
         });
 
         LocalDate mingguPekan = seninPekan.plusDays(6);
-        String teksRentang = seninPekan.format(FORMAT_RENTANG) + " – " + mingguPekan.format(FORMAT_RENTANG_TAHUN);
-        if (seninPekan.equals(seninPekanIni)) {
-            teksRentang += " (Pekan ini)";
-        }
+        String teksBulan = (seninPekan.getMonth() == mingguPekan.getMonth())
+                ? kapitalAwal(seninPekan.format(FORMAT_BULAN_PENUH))
+                : kapitalAwal(seninPekan.format(FORMAT_BULAN_PENDEK)) + " – "
+                + kapitalAwal(mingguPekan.format(FORMAT_BULAN_PENDEK));
 
-        Label lblRentang = new Label(teksRentang);
-        lblRentang.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
-        lblRentang.setPadding(new Insets(0, 4, 0, 4));
+        Label lblBulan = new Label(teksBulan);
+        lblBulan.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+        lblBulan.setPadding(new Insets(0, 4, 0, 4));
 
-        Button btnBerikutnya = new Button(">");
-        btnBerikutnya.getStyleClass().add("tombol-baris-sekunder");
-        btnBerikutnya.setOnAction(e -> {
+        Button btnPekanBerikutnya = new Button(">");
+        btnPekanBerikutnya.getStyleClass().add("tombol-baris-sekunder");
+        btnPekanBerikutnya.setOnAction(e -> {
             seninDitampilkan = seninDitampilkan.plusWeeks(1);
             muatUlang();
         });
 
-        Region pendorong = new Region();
-        HBox.setHgrow(pendorong, Priority.ALWAYS);
-
-        barisNav.getChildren().addAll(btnSebelumnya, lblRentang, btnBerikutnya, pendorong);
+        barisNav.getChildren().addAll(btnPekanSebelumnya, lblBulan, btnPekanBerikutnya);
 
         if (!seninPekan.equals(seninPekanIni)) {
-            Button btnPekanIni = new Button("Kembali ke pekan ini");
+            Button btnPekanIni = new Button("Pekan ini");
             btnPekanIni.getStyleClass().add("tombol-baris-sekunder");
             btnPekanIni.setOnAction(e -> {
                 seninDitampilkan = seninPekanIni;
@@ -198,7 +196,38 @@ public class KebiasaanView extends ScrollPane implements Pengamat {
             barisNav.getChildren().add(btnPekanIni);
         }
 
+        Region pendorong = new Region();
+        HBox.setHgrow(pendorong, Priority.ALWAYS);
+
+        // --- Kanan (di atas kolom Pekan): navigasi tahun < 2026 > ---
+        Button btnTahunSebelumnya = new Button("<");
+        btnTahunSebelumnya.getStyleClass().add("tombol-baris-sekunder");
+        btnTahunSebelumnya.setOnAction(e -> {
+            seninDitampilkan = seninDitampilkan.minusYears(1)
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            muatUlang();
+        });
+
+        int tahunDitampilkan = seninPekan.plusDays(3).getYear();
+        Label lblTahun = new Label(String.valueOf(tahunDitampilkan));
+        lblTahun.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+        lblTahun.setPadding(new Insets(0, 4, 0, 4));
+
+        Button btnTahunBerikutnya = new Button(">");
+        btnTahunBerikutnya.getStyleClass().add("tombol-baris-sekunder");
+        btnTahunBerikutnya.setOnAction(e -> {
+            seninDitampilkan = seninDitampilkan.plusYears(1)
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            muatUlang();
+        });
+
+        barisNav.getChildren().addAll(pendorong, btnTahunSebelumnya, lblTahun, btnTahunBerikutnya);
         return barisNav;
+    }
+
+    private String kapitalAwal(String teks) {
+        if (teks == null || teks.isEmpty()) return "";
+        return teks.substring(0, 1).toUpperCase(LOKAL_ID) + teks.substring(1);
     }
 
     private void perbaruiKartuKurva(LocalDate hariIni, LocalDate seninPekan) {

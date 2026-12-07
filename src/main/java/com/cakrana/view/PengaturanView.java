@@ -9,11 +9,15 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.stage.DirectoryChooser;
 
 import java.io.File;
 import java.time.LocalTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 public class PengaturanView extends ScrollPane {
 
@@ -26,7 +30,7 @@ public class PengaturanView extends ScrollPane {
                 ? DataManager.getInstance().getFolderAktif()
                 : new FolderPengguna("default_user"));
         folder.buat();
-        this.controller = new PengaturanController(folder); // penghubung logika ke PengaturanController
+        this.controller = new PengaturanController(folder);
 
         getStyleClass().add("scroll-transparan");
         setFitToWidth(true);
@@ -39,51 +43,38 @@ public class PengaturanView extends ScrollPane {
 
         PengaturanPengingat pengingat = controller.getPengingat();
 
-        // --- Kartu pengaturan pengingat & sistem ---
-        VBox kartuPengingat = new VBox(16);
-        kartuPengingat.setPadding(new Insets(24));
-        kartuPengingat.getStyleClass().add("kartu");
+        // --- Tata Letak Utama 2 Kolom Sesuai Rancangan PPT ---
+        HBox barisUtama = new HBox(20);
+        barisUtama.setAlignment(Pos.TOP_LEFT);
 
-        Label judulPengingat = new Label("Pengingat & Notifikasi");
+        // 1. Kolom Kiri: Kartu Pengingat
+        VBox kartuPengingat = new VBox(16);
+        kartuPengingat.setPadding(new Insets(22, 24, 22, 24));
+        kartuPengingat.getStyleClass().add("kartu");
+        HBox.setHgrow(kartuPengingat, Priority.ALWAYS);
+
+        Label judulPengingat = new Label("Pengingat");
         judulPengingat.getStyleClass().add("judul-kartu");
 
-        CheckBox cekAktif = new CheckBox("Aktifkan pengingat aplikasi");
-        cekAktif.setStyle("-fx-text-fill: #1E293B; -fx-font-weight: bold;");
-        cekAktif.setSelected(pengingat.isAktif());
+        AtomicBoolean statusAktif = new AtomicBoolean(pengingat.isAktif());
+        AtomicBoolean statusBunyi = new AtomicBoolean(pengingat.isBunyi());
+        AtomicBoolean statusWindows = new AtomicBoolean(controller.getPengaturan().isStartWithWindows());
+        AtomicBoolean sedangReset = new AtomicBoolean(false);
 
-        CheckBox cekBunyi = new CheckBox("Bunyikan suara saat pengingat muncul");
-        cekBunyi.setStyle("-fx-text-fill: #1E293B; -fx-font-weight: bold;");
-        cekBunyi.setSelected(pengingat.isBunyi());
-
-        CheckBox cekStartWindows = new CheckBox("Jalankan Cakrana otomatis saat Windows menyala");
-        cekStartWindows.setStyle("-fx-text-fill: #1E293B; -fx-font-weight: bold;");
-        cekStartWindows.setSelected(controller.getPengaturan().isStartWithWindows());
-        cekStartWindows.setOnAction(e -> controller.setStartWithWindows(cekStartWindows.isSelected()));
-
-        // Pemilih jam pagi bawaan
         ComboBox<String> cbJamPagi = new ComboBox<>();
         for (int j = 0; j < 24; j++) cbJamPagi.getItems().add(String.format("%02d", j));
         cbJamPagi.setValue(String.format("%02d", pengingat.getJamPagiBawaan().getHour()));
-        cbJamPagi.setPrefWidth(82);
-        cbJamPagi.setMinWidth(82);
+        cbJamPagi.setPrefWidth(72);
+        cbJamPagi.setMinWidth(72);
         cbJamPagi.getStyleClass().add("input-form");
 
         ComboBox<String> cbMenitPagi = new ComboBox<>();
         for (int m = 0; m < 60; m++) cbMenitPagi.getItems().add(String.format("%02d", m));
         cbMenitPagi.setValue(String.format("%02d", pengingat.getJamPagiBawaan().getMinute()));
-        cbMenitPagi.setPrefWidth(82);
-        cbMenitPagi.setMinWidth(82);
+        cbMenitPagi.setPrefWidth(72);
+        cbMenitPagi.setMinWidth(72);
         cbMenitPagi.getStyleClass().add("input-form");
 
-        HBox barisJamPagi = new HBox(10);
-        barisJamPagi.setAlignment(Pos.CENTER_LEFT);
-        Label lblJamPagi = new Label("Jam pagi bawaan (jadwal seharian / H-1):");
-        lblJamPagi.setStyle("-fx-text-fill: #1E293B;");
-        Region pendorongJam = new Region();
-        HBox.setHgrow(pendorongJam, Priority.ALWAYS);
-        barisJamPagi.getChildren().addAll(lblJamPagi, pendorongJam, cbJamPagi, new Label(":"), cbMenitPagi);
-
-        // Pilihan pola bawaan tugas baru
         ComboBox<String> cbPolaTugas = new ComboBox<>();
         cbPolaTugas.getItems().addAll(
                 PengaturanPengingat.TANPA,
@@ -94,22 +85,75 @@ public class PengaturanView extends ScrollPane {
         cbPolaTugas.setValue(pengingat.getPolaBawaanTugas());
         cbPolaTugas.getStyleClass().add("input-form");
 
-        HBox barisPolaTugas = new HBox(10);
-        barisPolaTugas.setAlignment(Pos.CENTER_LEFT);
-        Label lblPolaTugas = new Label("Pola pengingat bawaan tugas baru:");
-        lblPolaTugas.setStyle("-fx-text-fill: #1E293B;");
-        Region pendorongPola = new Region();
-        HBox.setHgrow(pendorongPola, Priority.ALWAYS);
-        barisPolaTugas.getChildren().addAll(lblPolaTugas, pendorongPola, cbPolaTugas);
-
         Label lblStatusPengingat = new Label();
         lblStatusPengingat.setVisible(false);
         lblStatusPengingat.setManaged(false);
 
-        Button btnUjiNotifikasi = new Button("Uji Notifikasi");
-        btnUjiNotifikasi.getStyleClass().add("tombol-sekunder");
+        Runnable simpanOtomatis = () -> {
+            if (sedangReset.get()) return;
+            try {
+                LocalTime jamBaru = LocalTime.of(
+                        Integer.parseInt(cbJamPagi.getValue()),
+                        Integer.parseInt(cbMenitPagi.getValue())
+                );
+                controller.ubahPengingat(
+                        statusAktif.get(),
+                        statusBunyi.get(),
+                        jamBaru,
+                        cbPolaTugas.getValue()
+                );
+                controller.setStartWithWindows(statusWindows.get());
+
+                DataManager.getInstance().getPengaturanPengingat().setAktif(statusAktif.get());
+                DataManager.getInstance().getPengaturanPengingat().setBunyi(statusBunyi.get());
+                DataManager.getInstance().getPengaturanPengingat().setJamPagiBawaan(jamBaru);
+                DataManager.getInstance().getPengaturanPengingat().setPolaBawaanTugas(cbPolaTugas.getValue());
+
+                lblStatusPengingat.setText("Pengaturan tersimpan");
+                lblStatusPengingat.setStyle("-fx-text-fill: #15803D; -fx-font-size: 12px; -fx-font-weight: bold;");
+                lblStatusPengingat.setVisible(true);
+                lblStatusPengingat.setManaged(true);
+            } catch (RuntimeException ex) {
+                lblStatusPengingat.setText(ex.getMessage());
+                lblStatusPengingat.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 12px;");
+                lblStatusPengingat.setVisible(true);
+                lblStatusPengingat.setManaged(true);
+            }
+        };
+
+        SakelarToggle toggleAktif = buatSakelar(statusAktif.get(), nilai -> {
+            statusAktif.set(nilai);
+            simpanOtomatis.run();
+        });
+
+        SakelarToggle toggleBunyi = buatSakelar(statusBunyi.get(), nilai -> {
+            statusBunyi.set(nilai);
+            simpanOtomatis.run();
+        });
+
+        SakelarToggle toggleWindows = buatSakelar(statusWindows.get(), nilai -> {
+            statusWindows.set(nilai);
+            simpanOtomatis.run();
+        });
+
+        cbJamPagi.setOnAction(e -> simpanOtomatis.run());
+        cbMenitPagi.setOnAction(e -> simpanOtomatis.run());
+        cbPolaTugas.setOnAction(e -> simpanOtomatis.run());
+
+        HBox barisAktif = buatBarisPengaturan("Pengingat aktif", toggleAktif.wadah);
+        HBox barisBunyi = buatBarisPengaturan("Bunyi", toggleBunyi.wadah);
+        HBox barisWindows = buatBarisPengaturan("Jalankan saat Windows menyala", toggleWindows.wadah);
+
+        HBox pemilihJam = new HBox(6, cbJamPagi, new Label(":"), cbMenitPagi);
+        pemilihJam.setAlignment(Pos.CENTER_RIGHT);
+        HBox barisJamPagi = buatBarisPengaturan("Jam pagi bawaan", pemilihJam);
+
+        HBox barisPolaTugas = buatBarisPengaturan("Pola tugas baru", cbPolaTugas);
+
+        Button btnUjiNotifikasi = new Button("Uji notifikasi");
+        btnUjiNotifikasi.getStyleClass().add("tombol-baris-sekunder");
         btnUjiNotifikasi.setOnAction(e -> {
-            if (cekBunyi.isSelected()) {
+            if (statusBunyi.get()) {
                 NotifikasiSistem.bunyi();
             }
             NotifikasiSistem.tampilkan("Cakrana", "Uji coba notifikasi pengingat berhasil.");
@@ -120,72 +164,38 @@ public class PengaturanView extends ScrollPane {
             dialogUji.show();
         });
 
-        Button btnSimpanPengingat = new Button("Simpan Pengaturan");
-        btnSimpanPengingat.getStyleClass().add("tombol-utama");
-        btnSimpanPengingat.setOnAction(e -> {
-            try {
-                LocalTime jamBaru = LocalTime.of(
-                        Integer.parseInt(cbJamPagi.getValue()),
-                        Integer.parseInt(cbMenitPagi.getValue())
-                );
-                controller.ubahPengingat(
-                        cekAktif.isSelected(),
-                        cekBunyi.isSelected(),
-                        jamBaru,
-                        cbPolaTugas.getValue()
-                ); // menyimpan pengaturan pengingat ke CSV
-                controller.setStartWithWindows(cekStartWindows.isSelected());
-
-                DataManager.getInstance().getPengaturanPengingat().setAktif(cekAktif.isSelected());
-                DataManager.getInstance().getPengaturanPengingat().setBunyi(cekBunyi.isSelected());
-                DataManager.getInstance().getPengaturanPengingat().setJamPagiBawaan(jamBaru);
-                DataManager.getInstance().getPengaturanPengingat().setPolaBawaanTugas(cbPolaTugas.getValue());
-
-                lblStatusPengingat.setText("Pengaturan pengingat berhasil disimpan.");
-                lblStatusPengingat.setStyle("-fx-text-fill: #15803D; -fx-font-weight: bold;");
-                lblStatusPengingat.setVisible(true);
-                lblStatusPengingat.setManaged(true);
-            } catch (RuntimeException ex) {
-                lblStatusPengingat.setText(ex.getMessage());
-                lblStatusPengingat.setStyle("-fx-text-fill: #DC2626;");
-                lblStatusPengingat.setVisible(true);
-                lblStatusPengingat.setManaged(true);
-            }
-        });
-
-        HBox barisSimpan = new HBox(10, btnUjiNotifikasi, btnSimpanPengingat);
-        barisSimpan.setAlignment(Pos.CENTER_RIGHT);
+        Region pendorongFooter = new Region();
+        HBox.setHgrow(pendorongFooter, Priority.ALWAYS);
+        HBox barisFooterPengingat = new HBox(10, lblStatusPengingat, pendorongFooter, btnUjiNotifikasi);
+        barisFooterPengingat.setAlignment(Pos.CENTER_LEFT);
 
         kartuPengingat.getChildren().addAll(
                 judulPengingat,
-                cekAktif,
-                cekBunyi,
-                cekStartWindows,
+                barisAktif,
+                barisBunyi,
+                barisWindows,
                 barisJamPagi,
                 barisPolaTugas,
-                lblStatusPengingat,
-                barisSimpan
+                barisFooterPengingat
         );
 
-        // --- Kartu pengelolaan data ---
-        VBox kartuData = new VBox(14);
-        kartuData.setPadding(new Insets(24));
+        // 2. Kolom Kanan: Kartu Data + Kartu Info Versi
+        VBox kolomKanan = new VBox(18);
+        kolomKanan.setPrefWidth(360);
+        kolomKanan.setMinWidth(320);
+
+        VBox kartuData = new VBox(16);
+        kartuData.setPadding(new Insets(22, 24, 22, 24));
         kartuData.getStyleClass().add("kartu");
 
-        Label judulData = new Label("Data & Cadangan");
+        Label judulData = new Label("Data");
         judulData.getStyleClass().add("judul-kartu");
 
-        HBox barisEkspor = new HBox(12);
-        barisEkspor.setAlignment(Pos.CENTER_LEFT);
-        Label ketEkspor = new Label("Salin semua berkas data CSV akun ini ke folder pilihanmu.");
-        ketEkspor.getStyleClass().add("label-redup");
-        Region pendorongEkspor = new Region();
-        HBox.setHgrow(pendorongEkspor, Priority.ALWAYS);
-
-        Button btnEkspor = new Button("Ekspor Data CSV");
+        Button btnEkspor = new Button("Ekspor");
         btnEkspor.getStyleClass().add("tombol-sekunder");
+        btnEkspor.setStyle("-fx-padding: 6 18; -fx-font-size: 13px;");
         btnEkspor.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser(); // dialog pemilih folder tujuan ekspor
+            DirectoryChooser chooser = new DirectoryChooser();
             chooser.setTitle("Pilih Folder Tujuan Ekspor");
             File folderTujuan = chooser.showDialog(getScene() != null ? getScene().getWindow() : null);
             if (folderTujuan != null) {
@@ -195,19 +205,11 @@ public class PengaturanView extends ScrollPane {
                 info.showAndWait();
             }
         });
-        barisEkspor.getChildren().addAll(ketEkspor, pendorongEkspor, btnEkspor);
+        HBox barisEkspor = buatBarisPengaturan("Ekspor data (CSV)", btnEkspor);
 
-        Separator pemisah = new Separator();
-
-        HBox barisReset = new HBox(12);
-        barisReset.setAlignment(Pos.CENTER_LEFT);
-        Label ketReset = new Label("Hapus semua isi kebiasaan, agenda, dan tabungan (akun tetap ada).");
-        ketReset.getStyleClass().add("label-redup");
-        Region pendorongReset = new Region();
-        HBox.setHgrow(pendorongReset, Priority.ALWAYS);
-
-        Button btnReset = new Button("Hapus Semua Data");
-        btnReset.getStyleClass().add("tombol-bahaya");
+        Button btnReset = new Button("Hapus");
+        btnReset.getStyleClass().add("tombol-baris-hapus");
+        btnReset.setStyle("-fx-padding: 6 18; -fx-font-size: 13px;");
         btnReset.setOnAction(e -> {
             Alert konfirmasi = new Alert(Alert.AlertType.CONFIRMATION);
             konfirmasi.setTitle("Hapus Semua Data");
@@ -215,24 +217,94 @@ public class PengaturanView extends ScrollPane {
             konfirmasi.setContentText("Tindakan ini tidak dapat dibatalkan.");
             Optional<ButtonType> hasil = konfirmasi.showAndWait();
             if (hasil.isPresent() && hasil.get() == ButtonType.OK) {
-                int terhapus = controller.hapusSemuaData(); // menghapus seluruh isi CSV pengguna
-                cekAktif.setSelected(true);
-                cekBunyi.setSelected(true);
-                cekStartWindows.setSelected(false);
+                int terhapus = controller.hapusSemuaData();
+                sedangReset.set(true);
+                statusAktif.set(true);
+                statusBunyi.set(true);
+                statusWindows.set(false);
+                toggleAktif.setAktif(true);
+                toggleBunyi.setAktif(true);
+                toggleWindows.setAktif(false);
                 cbJamPagi.setValue("07");
                 cbMenitPagi.setValue("00");
                 cbPolaTugas.setValue(PengaturanPengingat.TANPA);
+                sedangReset.set(false);
 
                 Alert info = new Alert(Alert.AlertType.INFORMATION,
                         "Selesai. " + terhapus + " berkas data telah dikosongkan.");
                 info.showAndWait();
             }
         });
-        barisReset.getChildren().addAll(ketReset, pendorongReset, btnReset);
+        HBox barisReset = buatBarisPengaturan("Hapus semua data", btnReset);
 
-        kartuData.getChildren().addAll(judulData, barisEkspor, pemisah, barisReset);
+        kartuData.getChildren().addAll(judulData, barisEkspor, barisReset);
 
-        areaTengah.getChildren().addAll(judulHalaman, kartuPengingat, kartuData);
+        // Kartu Info Versi di Kanan Bawah
+        VBox kartuVersi = new VBox(4);
+        kartuVersi.setPadding(new Insets(18, 24, 18, 24));
+        kartuVersi.getStyleClass().add("kartu");
+
+        Label lblVersi = new Label("Cakrana · versi 1.0");
+        lblVersi.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1E293B;");
+
+        Label lblPembuat = new Label("Made by Kelompok 4");
+        lblPembuat.getStyleClass().add("label-redup");
+
+        kartuVersi.getChildren().addAll(lblVersi, lblPembuat);
+
+        kolomKanan.getChildren().addAll(kartuData, kartuVersi);
+        barisUtama.getChildren().addAll(kartuPengingat, kolomKanan);
+
+        areaTengah.getChildren().addAll(judulHalaman, barisUtama);
         setContent(areaTengah);
+    }
+
+    private HBox buatBarisPengaturan(String teksLabel, javafx.scene.Node kontrolKanan) {
+        HBox baris = new HBox(12);
+        baris.setAlignment(Pos.CENTER_LEFT);
+        Label label = new Label(teksLabel);
+        label.setStyle("-fx-text-fill: #1E293B; -fx-font-size: 14px;");
+        Region pendorong = new Region();
+        HBox.setHgrow(pendorong, Priority.ALWAYS);
+        baris.getChildren().addAll(label, pendorong, kontrolKanan);
+        return baris;
+    }
+
+    private SakelarToggle buatSakelar(boolean aktifAwal, Consumer<Boolean> saatBerubah) {
+        StackPane track = new StackPane();
+        track.setPrefSize(44, 24);
+        track.setMinSize(44, 24);
+        track.setMaxSize(44, 24);
+        track.setStyle("-fx-cursor: hand;");
+
+        Circle bulatan = new Circle(9, Color.WHITE);
+        track.getChildren().add(bulatan);
+
+        SakelarToggle sakelar = new SakelarToggle(track, bulatan, aktifAwal);
+        track.setOnMouseClicked(e -> {
+            boolean nilaiBaru = !sakelar.aktif;
+            sakelar.setAktif(nilaiBaru);
+            saatBerubah.accept(nilaiBaru);
+        });
+        return sakelar;
+    }
+
+    private static class SakelarToggle {
+        final StackPane wadah;
+        final Circle bulatan;
+        boolean aktif;
+
+        SakelarToggle(StackPane wadah, Circle bulatan, boolean aktifAwal) {
+            this.wadah = wadah;
+            this.bulatan = bulatan;
+            setAktif(aktifAwal);
+        }
+
+        void setAktif(boolean nilai) {
+            this.aktif = nilai;
+            wadah.setStyle("-fx-background-color: " + (nilai ? "#17AF5C" : "#CBD5E1")
+                    + "; -fx-background-radius: 12; -fx-cursor: hand;");
+            bulatan.setTranslateX(nilai ? 10 : -10);
+        }
     }
 }

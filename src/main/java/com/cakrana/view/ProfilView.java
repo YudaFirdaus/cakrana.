@@ -1,5 +1,6 @@
 package com.cakrana.view;
 
+import com.cakrana.controller.AgendaController;
 import com.cakrana.controller.AkunController;
 import com.cakrana.controller.KebiasaanController;
 import com.cakrana.controller.TabunganController;
@@ -32,7 +33,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -52,6 +52,7 @@ public class ProfilView extends ScrollPane implements Pengamat {
 
     private final AkunController akunController;
     private final KebiasaanController kebiasaanController;
+    private final AgendaController agendaController;
     private final Runnable aksiSetelahHapusAkun;
 
     private Path fotoTerpilihBaru;
@@ -78,6 +79,7 @@ public class ProfilView extends ScrollPane implements Pengamat {
         pastikanDataDimuat();
         this.akunController = new AkunController();
         this.kebiasaanController = new KebiasaanController();
+        this.agendaController = new AgendaController();
         this.aksiSetelahHapusAkun = aksiSetelahHapusAkun;
         DataManager.getInstance().daftarkan(this);
 
@@ -350,7 +352,6 @@ public class ProfilView extends ScrollPane implements Pengamat {
         g.setColor(bg);
         g.fillOval(0, 0, ukuran, ukuran);
 
-        // Gunakan teks gelap untuk warna latar terang (#86EFAC & #CBD5E1), putih untuk warna gelap
         boolean latarTerang = "#86EFAC".equalsIgnoreCase(hexWarna) || "#CBD5E1".equalsIgnoreCase(hexWarna);
         g.setColor(latarTerang ? new java.awt.Color(20, 83, 45) : java.awt.Color.WHITE);
         g.setFont(new Font("SansSerif", Font.BOLD, 76));
@@ -405,7 +406,7 @@ public class ProfilView extends ScrollPane implements Pengamat {
                 .orElse(0);
         lblStreakTerpanjang.setText(streakTertinggi + " hari");
 
-        lblTugasSelesai.setText(String.valueOf(hitungTugasSelesai()));
+        lblTugasSelesai.setText(String.valueOf(agendaController.getDaftarArsip().size()));
 
         FolderPengguna folder = getFolderPenggunaAktif();
         long saldo = TabunganController.untuk(folder).getSaldo();
@@ -432,23 +433,6 @@ public class ProfilView extends ScrollPane implements Pengamat {
             }
         } catch (IOException ignored) { }
         return LocalDate.now().format(FORMAT_BERGABUNG);
-    }
-
-    private long hitungTugasSelesai() {
-        try {
-            Path folderUser = getFolderPenggunaAktif().filePengaturan().getParent();
-            if (folderUser != null) {
-                Path fileAgenda = folderUser.resolve("agenda.csv");
-                if (Files.exists(fileAgenda)) {
-                    List<String> baris = Files.readAllLines(fileAgenda);
-                    return baris.stream()
-                            .filter(b -> !b.isBlank() && b.toUpperCase().contains("TUGAS"))
-                            .filter(b -> b.toLowerCase().endsWith(",true") || b.toLowerCase().contains(",true,"))
-                            .count();
-                }
-            }
-        } catch (IOException ignored) { }
-        return 0;
     }
 
     private void pilihFotoBaru() {
