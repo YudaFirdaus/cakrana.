@@ -8,12 +8,17 @@ import com.cakrana.repository.FolderPengguna;
 import com.cakrana.repository.KonverterPengaturan;
 import com.cakrana.repository.Repository;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 /** Jembatan View -> Pengaturan: pengingat, ekspor data, hapus semua data. */
 public class PengaturanController {
+
+    private static final String REG_RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    private static final String APP_NAME = "Cakrana";
 
     private final FolderPengguna folder;
     private final Repository<Pengaturan> repo;
@@ -50,10 +55,51 @@ public class PengaturanController {
         simpanDanBeritahu();
     }
 
-    /** Lapis 3. */
+    /** Mengatur opsi jalankan otomatis saat Windows menyala (via Windows Registry Run). */
     public void setStartWithWindows(boolean nilai) {
         pengaturan.setStartWithWindows(nilai);
+        aturStartupWindows(nilai);
         simpanDanBeritahu();
+    }
+
+    /** Mendaftarkan atau menghapus Cakrana.exe pada daftar Startup Windows (HKCU Run). */
+    private void aturStartupWindows(boolean aktif) {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        if (!os.contains("win")) return;
+
+        try {
+            if (aktif) {
+                Optional<String> exePath = cariLokasiExe();
+                if (exePath.isEmpty()) return; // abaikan bila dijalankan dari IDE (java.exe)
+
+                new ProcessBuilder(
+                        "reg", "add", REG_RUN_KEY,
+                        "/v", APP_NAME,
+                        "/t", "REG_SZ",
+                        "/d", "\"" + exePath.get() + "\"",
+                        "/f"
+                ).start().waitFor();
+            } else {
+                new ProcessBuilder(
+                        "reg", "delete", REG_RUN_KEY,
+                        "/v", APP_NAME,
+                        "/f"
+                ).start().waitFor();
+            }
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Mengambil path Cakrana.exe saat aplikasi berjalan sebagai hasil packaging (.exe). */
+    private Optional<String> cariLokasiExe() {
+        String appPath = System.getProperty("jpackage.app-path");
+        if (appPath != null && appPath.toLowerCase().endsWith(".exe")) {
+            return Optional.of(appPath);
+        }
+        return ProcessHandle.current().info().command()
+                .filter(cmd -> cmd.toLowerCase().endsWith(".exe"))
+                .filter(cmd -> !cmd.toLowerCase().endsWith("java.exe") && !cmd.toLowerCase().endsWith("javaw.exe"));
     }
 
     /** Ekspor semua CSV akun ke folder pilihan pengguna. Mengembalikan jumlah file yang disalin. */
@@ -72,6 +118,7 @@ public class PengaturanController {
         pengaturan.getPengingat().setJamPagiBawaan(LocalTime.of(7, 0));
         pengaturan.getPengingat().setPolaBawaanTugas(PengaturanPengingat.TANPA);
         pengaturan.setStartWithWindows(false);
+        aturStartupWindows(false);
         DataManager.getInstance().muatUntuk(folder);
         DataManager.getInstance().beritahu();
         return jumlah;
